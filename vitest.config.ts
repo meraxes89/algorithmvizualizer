@@ -16,6 +16,12 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
 
+    // Component tests mount visualizers through a dynamic import. On the
+    // Android/Termux development host the first mount of a framer-motion
+    // visualizer takes ~4.5 s after the 14.14 bump, so the 5 s default
+    // timed out spuriously. CI (Ubuntu, Node 24) stays well inside this.
+    testTimeout: 10000,
+
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
 
