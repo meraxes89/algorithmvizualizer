@@ -54,7 +54,6 @@
   "src/editor/executors.js",
   "src/editor/languages.js",
   "src/index.jsx",
-  "src/lib/motion.js",
   "src/pages/ArenaPage.jsx",
   "src/pages/CategoriesPage.jsx",
   "src/pages/DPPage.jsx",
@@ -68,10 +67,6 @@
   "src/pages/SearchingPage.jsx",
   "src/pages/SortingPage.jsx",
   "src/pages/TreeAlgorithms.jsx",
-  "src/utils/animatedFavicon.js",
   "src/utils/confettiHelper.js",
-  "src/utils/renderLoop.js",
-  "src/utils/soundEngine.js",
-  "src/utils/threeDisposal.js",
-  "src/utils/useCanvasPalette.js"
+  "src/utils/soundEngine.js"
 ]

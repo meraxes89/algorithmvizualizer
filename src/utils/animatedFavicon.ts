@@ -1,8 +1,8 @@
 import { readVizColors } from '../theme/vizTokens';
-let faviconCanvas = null;
-let faviconCtx = null;
-let faviconInterval = null;
-let currentArray = [1, 2, 3, 4, 5];
+let faviconCanvas: HTMLCanvasElement | null = null;
+let faviconCtx: CanvasRenderingContext2D | null = null;
+let faviconInterval: ReturnType<typeof setInterval> | null = null;
+let currentArray: number[] = [1, 2, 3, 4, 5];
 let isSorting = false;
 
 const initFavicon = () => {
@@ -14,8 +14,8 @@ const initFavicon = () => {
   }
 };
 
-const setFavicon = (url) => {
-  let link = document.querySelector("link[rel~='icon']");
+const setFavicon = (url: string): void => {
+  let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
   if (!link) {
     link = document.createElement('link');
     link.rel = 'icon';
@@ -24,20 +24,22 @@ const setFavicon = (url) => {
   link.href = url;
 };
 
-const drawBars = () => {
-  if (!faviconCtx) return;
+const drawBars = (): void => {
+  if (!faviconCtx || !faviconCanvas) return;
+  const ctx = faviconCtx;
+  const canvas = faviconCanvas;
 
-  faviconCtx.clearRect(0, 0, 32, 32);
+  ctx.clearRect(0, 0, 32, 32);
   const barWidth = 32 / currentArray.length;
   const maxVal = Math.max(...currentArray);
-  
+
   currentArray.forEach((val, idx) => {
     const height = (val / maxVal) * 28;
-    faviconCtx.fillStyle = readVizColors().default;
-    faviconCtx.fillRect(idx * barWidth, 32 - height, barWidth - 1, height);
+    ctx.fillStyle = readVizColors().default;
+    ctx.fillRect(idx * barWidth, 32 - height, barWidth - 1, height);
   });
   
-  setFavicon(faviconCanvas.toDataURL('image/png'));
+  setFavicon(canvas.toDataURL('image/png'));
 };
 
 export const startFaviconAnimation = () => {

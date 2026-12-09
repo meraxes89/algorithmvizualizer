@@ -3,7 +3,7 @@ import { readVizColors } from '../theme/vizTokens';
 
 function readPalette() {
   const s = getComputedStyle(document.documentElement);
-  const v = (name) => (s.getPropertyValue(name) || '').trim();
+  const v = (name: string): string => (s.getPropertyValue(name) || '').trim();
   return {
     ink1: v('--ink-1'),
     ink2: v('--ink-2'),
@@ -18,7 +18,10 @@ function readPalette() {
   };
 }
 
-export function useCanvasPalette() {
+/** The resolved token palette a canvas reads for one theme state. */
+export type CanvasPalette = ReturnType<typeof readPalette>;
+
+export function useCanvasPalette(): CanvasPalette {
   const [palette, setPalette] = useState(readPalette);
 
   useEffect(() => {

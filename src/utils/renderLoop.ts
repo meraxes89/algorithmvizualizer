@@ -1,5 +1,11 @@
-export function createVisibilityRenderLoop({ container, onFrame }) {
-  let frameId = null;
+export function createVisibilityRenderLoop({
+  container,
+  onFrame,
+}: {
+  container: Element | null;
+  onFrame: () => void;
+}): () => void {
+  let frameId: number | null = null;
   let running = false;
   let stopped = false;
 
