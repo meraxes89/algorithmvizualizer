@@ -5,7 +5,7 @@ import { readVizColors } from '../theme/vizTokens';
 const KONAMI_CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 
 const MatrixCanvas = React.memo(() => {
-  const canvasRef = useRef(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -27,7 +27,7 @@ const MatrixCanvas = React.memo(() => {
 
     const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
 
-    let animId;
+    let animId: number;
     const draw = () => {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
       ctx.fillRect(0, 0, width, height);
@@ -80,9 +80,9 @@ const EasterEgg = React.memo(() => {
   matrixActiveRef.current = matrixActive;
 
   useEffect(() => {
-    let inputSeq = [];
+    let inputSeq: string[] = [];
 
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key;
       inputSeq = [...inputSeq, key].slice(-10);
 

@@ -1,15 +1,24 @@
 import React, { useState, useCallback } from 'react';
 import { Volume2, VolumeX, Sliders } from 'lucide-react';
-import { soundEngine } from '../utils/soundEngine';
+import { soundEngine, type SoundProfile } from '../utils/soundEngine';
 
-const SOUND_PROFILES = [
+type SoundControlsProps = {
+  className?: string;
+};
+
+type SoundProfileOption = {
+  id: SoundProfile;
+  name: string;
+};
+
+const SOUND_PROFILES: SoundProfileOption[] = [
   { id: 'marimba', name: 'Marimba' },
   { id: 'synth', name: 'Synth' },
   { id: 'arcade', name: '8-Bit' },
   { id: 'sine', name: 'Pure Sine' },
 ];
 
-const SoundControls = React.memo(({ className = '' }) => {
+const SoundControls = React.memo(({ className = '' }: SoundControlsProps) => {
   const [enabled, setEnabled] = useState(soundEngine.isEnabled);
   const [profile, setProfile] = useState(soundEngine.soundProfile);
   const [showOptions, setShowOptions] = useState(false);
@@ -22,7 +31,7 @@ const SoundControls = React.memo(({ className = '' }) => {
     }
   }, []);
 
-  const handleProfileChange = useCallback((p) => {
+  const handleProfileChange = useCallback((p: SoundProfile): void => {
     setProfile(p);
     soundEngine.setProfile(p);
     if (soundEngine.isEnabled) {

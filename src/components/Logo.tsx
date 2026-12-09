@@ -1,6 +1,12 @@
 import React, { useId } from 'react';
 
-const Logo = React.memo(({ className = 'w-8 h-8', showText = false, textClassName = 'text-slate-900 dark:text-white' }) => {
+type LogoProps = {
+  className?: string;
+  showText?: boolean;
+  textClassName?: string;
+};
+
+const Logo = React.memo(({ className = 'w-8 h-8', showText = false, textClassName = 'text-slate-900 dark:text-white' }: LogoProps) => {
   // The mark can appear more than once on a page; scope its gradient ids.
   const uid = useId().replace(/:/g, '');
 

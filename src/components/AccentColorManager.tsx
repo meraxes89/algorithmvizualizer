@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { BRAND_DEFAULT, CATEGORY_ACCENTS, ON_ACCENT } from '../theme/accentPalettes';
 
-function hexToRgbTriplet(hex) {
+function hexToRgbTriplet(hex: string): string {
   const n = hex.replace('#', '');
   const r = parseInt(n.slice(0, 2), 16);
   const g = parseInt(n.slice(2, 4), 16);
@@ -11,7 +11,7 @@ function hexToRgbTriplet(hex) {
   return `${r}, ${g}, ${b}`;
 }
 
-function shade(hex, amount) {
+function shade(hex: string, amount: number): string {
   const n = hex.replace('#', '');
   const channels = [0, 2, 4].map((i) => {
     const v = parseInt(n.slice(i, i + 2), 16);
@@ -36,7 +36,7 @@ const AccentColorManager = () => {
       }
     }
 
-    const mode = isDark ? 'dark' : 'light';
+    const mode: 'dark' | 'light' = isDark ? 'dark' : 'light';
     const hex = entry[mode];
     const rgb = hexToRgbTriplet(hex);
     const strongHex = shade(hex, isDark ? 0.18 : -0.22);

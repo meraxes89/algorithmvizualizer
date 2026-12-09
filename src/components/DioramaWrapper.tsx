@@ -1,13 +1,18 @@
 import React, { useEffect, useRef } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useScroll, useTransform, motion } from 'framer-motion';
 
-const DIORAMA_STYLE = { willChange: 'transform' };
+type DioramaWrapperProps = {
+  children: ReactNode;
+};
 
-const DioramaWrapper = React.memo(({ children }) => {
-  const wrapperRef = useRef(null);
+const DIORAMA_STYLE: CSSProperties = { willChange: 'transform' };
+
+const DioramaWrapper = React.memo(({ children }: DioramaWrapperProps) => {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
-  const rafId = useRef(null);
+  const rafId = useRef<number | null>(null);
 
   // Z-Axis Parallax based on Scroll — the foreground only. The ambient
   // mesh background is static HTML in index.html now (present at first
@@ -28,7 +33,7 @@ const DioramaWrapper = React.memo(({ children }) => {
     };
     window.addEventListener('resize', handleResize, { passive: true });
 
-    const handleMouseMove = (e) => {
+    const handleMouseMove = (e: MouseEvent) => {
       if (!wrapperRef.current) return;
       if (rafId.current) cancelAnimationFrame(rafId.current);
       

@@ -1,7 +1,15 @@
 import React, { useRef } from 'react';
+import type { ElementType, MouseEvent, ReactNode } from 'react';
 
-const SpotlightCard = ({ children, className = '', as: Tag = 'div', ...rest }) => {
-  const ref = useRef(null);
+type SpotlightCardProps = {
+  children: ReactNode;
+  className?: string;
+  as?: ElementType;
+  [key: string]: unknown;
+};
+
+const SpotlightCard = ({ children, className = '', as: Tag = 'div', ...rest }: SpotlightCardProps) => {
+  const ref = useRef<HTMLElement>(null);
   const rafRef = useRef(0);
   const posRef = useRef({ x: 0, y: 0 });
 
@@ -13,7 +21,7 @@ const SpotlightCard = ({ children, className = '', as: Tag = 'div', ...rest }) =
     el.style.setProperty('--sy', `${posRef.current.y}px`);
   };
 
-  const handleMouseMove = (e) => {
+  const handleMouseMove = (e: MouseEvent<HTMLElement>) => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();

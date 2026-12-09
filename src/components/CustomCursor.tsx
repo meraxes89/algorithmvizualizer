@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
+import { motion, useMotionValue, useSpring, type Variants } from 'framer-motion';
+
+type CursorVariant = 'default' | 'pointer' | 'text';
 
 const CustomCursor = () => {
-  const [cursorVariant, setCursorVariant] = useState('default');
+  const [cursorVariant, setCursorVariant] = useState<CursorVariant>('default');
   
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
@@ -16,13 +18,13 @@ const CustomCursor = () => {
     // Only enable on desktop
     if (window.matchMedia('(hover: none)').matches) return;
 
-    const moveCursor = (e) => {
+    const moveCursor = (e: MouseEvent): void => {
       cursorX.set(e.clientX);
       cursorY.set(e.clientY);
     };
 
-    const handleMouseOver = (e) => {
-      const target = e.target;
+    const handleMouseOver = (e: MouseEvent): void => {
+      const target = e.target as Element | null;
       if (!target) return;
       
       const tagName = target.tagName ? target.tagName.toLowerCase() : '';
@@ -55,7 +57,7 @@ const CustomCursor = () => {
     };
   }, [cursorX, cursorY]);
 
-  const variants = {
+  const variants: Variants = {
     default: {
       width: 12,
       height: 12,

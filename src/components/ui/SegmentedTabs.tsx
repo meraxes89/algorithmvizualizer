@@ -1,6 +1,25 @@
 
 
-const SegmentedTabs = ({ items, value, onChange, size = 'md', label = 'Sections' }) => (
+import type { ComponentType } from 'react';
+
+type SegmentedTabItem = {
+  key?: string;
+  id?: string;
+  name?: string;
+  label?: string;
+  icon?: ComponentType<{ className?: string }>;
+  disabled?: boolean;
+};
+
+type SegmentedTabsProps<T extends SegmentedTabItem> = {
+  items: readonly T[];
+  value: string;
+  onChange: (item: T) => void;
+  size?: 'sm' | 'md';
+  label?: string;
+};
+
+const SegmentedTabs = <T extends SegmentedTabItem,>({ items, value, onChange, size = 'md', label = 'Sections' }: SegmentedTabsProps<T>) => (
   <div
     role="tablist"
     aria-label={label}

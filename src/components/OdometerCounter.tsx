@@ -1,9 +1,14 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const DIGIT_TRANSITION = { duration: 0.18, ease: 'easeOut' };
+const DIGIT_TRANSITION = { duration: 0.18, ease: 'easeOut' } as const;
 
-const OdometerCounter = React.memo(({ value = 0, className = '' }) => {
+type OdometerCounterProps = {
+  value?: number;
+  className?: string;
+};
+
+const OdometerCounter = React.memo(({ value = 0, className = '' }: OdometerCounterProps) => {
   const digits = useMemo(() => String(value).split(''), [value]);
 
   return (

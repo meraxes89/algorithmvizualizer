@@ -1,22 +1,32 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 
-const CARD_INNER_STYLE = {
+type TiltCardProps = {
+  children: ReactNode;
+  className?: string;
+  breathingDelay?: number; // Passed by CategoriesPage; unused by TiltCard itself
+};
+
+const CARD_INNER_STYLE: CSSProperties = {
   transformStyle: 'preserve-3d',
   transition: 'transform 0.15s cubic-bezier(0.23, 1, 0.32, 1)',
   willChange: 'transform'
 };
 
-const GLARE_STYLE = {
+const GLARE_STYLE: CSSProperties = {
   opacity: 0,
   transition: 'opacity 0.2s ease-out',
   willChange: 'opacity, background'
 };
 
-const TiltCard = React.memo(({ children, className = '' }) => {
-  const cardRef = useRef(null);
-  const glareRef = useRef(null);
-  const rafId = useRef(null);
-  const boundsRef = useRef(null);
+type DeviceOrientationWithPermission = typeof DeviceOrientationEvent & {
+  requestPermission: () => Promise<NotificationPermission>;
+};
+
+const TiltCard = React.memo(({ children, className = '' }: TiltCardProps) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const glareRef = useRef<HTMLDivElement>(null);
+  const rafId = useRef<number | null>(null);
+  const boundsRef = useRef<DOMRect | null>(null);
   const isTouchDevice = useRef(false);
 
   useEffect(() => {
@@ -24,7 +34,7 @@ const TiltCard = React.memo(({ children, className = '' }) => {
   }, []);
 
   // Fast, un-react-bound DOM update
-  const updateTransform = (rotateX, rotateY, glareX, glareY, glareOpacity, scale = 1) => {
+  const updateTransform = (rotateX: number, rotateY: number, glareX: number, glareY: number, glareOpacity: number, scale: number = 1): void => {
     if (cardRef.current) {
       cardRef.current.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})`;
     }
@@ -40,7 +50,7 @@ const TiltCard = React.memo(({ children, className = '' }) => {
   };
 
   // MOUSE (DESKTOP)
-  const handleMouseMove = (e) => {
+  const handleMouseMove = (e: ReactMouseEvent<HTMLDivElement>): void => {
     if (isTouchDevice.current || !cardRef.current) return;
     if (!boundsRef.current) {
       boundsRef.current = cardRef.current.getBoundingClientRect();
@@ -86,15 +96,15 @@ const TiltCard = React.memo(({ children, className = '' }) => {
 
     let isMounted = true;
 
-    const handleOrientation = (e) => {
+    const handleOrientation = (e: DeviceOrientationEvent): void => {
       if (!isMounted || !e.beta || !e.gamma) return;
-      
+
+      const beta = e.beta;
+      const gamma = e.gamma;
+
       if (rafId.current) cancelAnimationFrame(rafId.current);
-      
+
       rafId.current = requestAnimationFrame(() => {
-        const beta = e.beta;
-        const gamma = e.gamma;
-        
         let rotateX = (beta - 45) / 3;
         let rotateY = gamma / 3;
 
@@ -110,9 +120,9 @@ const TiltCard = React.memo(({ children, className = '' }) => {
     };
 
     const requestDeviceMotion = async () => {
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof (DeviceOrientationEvent as DeviceOrientationWithPermission).requestPermission === 'function') {
         try {
-          const permissionState = await DeviceOrientationEvent.requestPermission();
+          const permissionState = await (DeviceOrientationEvent as DeviceOrientationWithPermission).requestPermission();
           if (permissionState === 'granted' && isMounted) {
             window.addEventListener('deviceorientation', handleOrientation, { passive: true });
           }

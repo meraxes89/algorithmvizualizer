@@ -5,12 +5,29 @@ const VIEW_W = 100;
 const VIEW_H = 100;
 const MAX_DRAWN_POINTS = 300;
 
-const RaceChart = ({ history, series, gridColor = viz.grid }) => {
+type RaceSeries = {
+  key: string;
+  name: string;
+  color: string;
+};
+
+type RaceHistoryPoint = {
+  time: number;
+  [key: string]: number;
+};
+
+type RaceChartProps = {
+  history: RaceHistoryPoint[];
+  series: RaceSeries[];
+  gridColor?: string;
+};
+
+const RaceChart = ({ history, series, gridColor = viz.grid }: RaceChartProps) => {
   const points = useMemo(() => {
     if (!history || history.length === 0) return [];
     if (history.length <= MAX_DRAWN_POINTS) return history;
     const stride = Math.ceil(history.length / MAX_DRAWN_POINTS);
-    const sampled = [];
+    const sampled: RaceHistoryPoint[] = [];
     for (let i = 0; i < history.length; i += stride) sampled.push(history[i]);
     if (sampled[sampled.length - 1] !== history[history.length - 1]) {
       sampled.push(history[history.length - 1]);

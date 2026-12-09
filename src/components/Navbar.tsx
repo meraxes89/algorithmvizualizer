@@ -15,7 +15,7 @@ const Navbar = () => {
   const { isDark, toggleTheme } = useTheme();
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCmdPaletteOpen((prev) => !prev);

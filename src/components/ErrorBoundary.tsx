@@ -1,9 +1,19 @@
-import React from 'react';
+import { Component } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
+
+type ErrorBoundaryProps = {
+  children: ReactNode;
+};
+
+type ErrorBoundaryState = {
+  error: Error | null;
+  reloading: boolean;
+};
 
 const RELOAD_KEY = 'av:chunk-reload-at';
 const RELOAD_COOLDOWN_MS = 10000;
 
-function isChunkLoadError(error) {
+function isChunkLoadError(error: Error): boolean {
   const msg = error?.message || '';
   return (
     /loading chunk \d+ failed/i.test(msg) ||
@@ -13,17 +23,17 @@ function isChunkLoadError(error) {
   );
 }
 
-class ErrorBoundary extends React.Component {
-  constructor(props) {
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = { error: null, reloading: false };
   }
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { error };
   }
 
-  componentDidCatch(error) {
+  componentDidCatch(error: Error, _info: ErrorInfo) {
     if (!isChunkLoadError(error)) return;
     let lastReloadAt = 0;
     try {

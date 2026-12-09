@@ -2,12 +2,32 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ElementType, ReactNode } from 'react';
 import AppFooter from './AppFooter';
 
 const WIDTHS = {
   default: 'max-w-7xl',
   wide: 'max-w-[1600px]',
   narrow: 'max-w-3xl',
+};
+
+type PageShellProps = {
+  kicker?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  icon?: LucideIcon;
+  layoutKey?: string;
+  backTo?: string;
+  backLabel?: ReactNode;
+  actions?: ReactNode;
+  tabs?: ReactNode;
+  children: ReactNode;
+  width?: keyof typeof WIDTHS;
+  stage?: boolean;
+  stageClassName?: string;
+  footer?: boolean;
+  className?: string;
 };
 
 const PageShell = ({
@@ -26,8 +46,8 @@ const PageShell = ({
   stageClassName = '',
   footer = true,
   className = '',
-}) => {
-  const TitleTag = layoutKey ? motion.h1 : 'h1';
+}: PageShellProps) => {
+  const TitleTag: ElementType = layoutKey ? motion.h1 : 'h1';
   const titleProps = layoutKey ? { layoutId: `title-${layoutKey}` } : {};
 
   return (

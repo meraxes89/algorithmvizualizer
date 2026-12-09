@@ -1,12 +1,24 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ArrowRight, X, Sparkles } from 'lucide-react';
+import { Search, ArrowRight, X, Sparkles, type LucideIcon } from 'lucide-react';
 import { algorithmFamilies, algorithmHref, tools } from '../registry';
 import { familyIcons, toolIcons } from './ui/registryIcons';
 
+type SearchItem = {
+  title: string;
+  category: string;
+  path: string;
+  icon: LucideIcon;
+};
+
+type CommandPaletteProps = {
+  isOpen: boolean;
+  onClose: () => void;
+};
+
 // Built from the registry: every algorithm on every page is one entry,
 // and each one deep-links straight to itself.
-const SEARCH_ITEMS = [
+const SEARCH_ITEMS: SearchItem[] = [
   ...algorithmFamilies.flatMap((family) =>
     family.algorithms.map((entry) => ({
       title: entry.name,
@@ -23,12 +35,12 @@ const SEARCH_ITEMS = [
   })),
 ];
 
-const CommandPalette = ({ isOpen, onClose }) => {
+const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const inputRef = useRef(null);
-  const panelRef = useRef(null);
-  const previousFocusRef = useRef(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<Element | null>(null);
   const navigate = useNavigate();
 
   const filteredItems = useMemo(() => SEARCH_ITEMS.filter((item) =>
@@ -55,13 +67,13 @@ const CommandPalette = ({ isOpen, onClose }) => {
   }, [isOpen, selectedIndex]);
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
 
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'Tab') {
-        const focusable = panelRef.current?.querySelectorAll(
+        const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (!focusable?.length) return;

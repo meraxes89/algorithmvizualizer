@@ -1,13 +1,22 @@
 
+import type { ComponentType } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, Compass, Terminal } from 'lucide-react';
 import GitLabIcon from './GitLabIcon';
 
+type DockItem = {
+  id: string;
+  label: string;
+  path: string;
+  icon: ComponentType<{ className?: string }>;
+  isExternal: boolean;
+};
+
 const BottomDock = () => {
   const location = useLocation();
 
-  const dockItems = [
+  const dockItems: DockItem[] = [
     {
       id: 'home',
       label: 'Home',

@@ -1,8 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronRight, Check, Sparkles } from 'lucide-react';
 
-const TOUR_STEPS = [
+type TourStep = {
+  target: string | null;
+  title: string;
+  content: string;
+  placement: 'center' | 'left' | 'bottom';
+};
+
+const TOUR_STEPS: TourStep[] = [
   {
     target: null, // Center screen
     title: "Welcome to Algorithm Visualizer!",
@@ -38,7 +45,7 @@ const TOUR_STEPS = [
 const OnboardingTour = () => {
   const [currentStep, setCurrentStep] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
-  const [targetRect, setTargetRect] = useState(null);
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
     const hasSeenTour = localStorage.getItem('hasSeenOnboardingTour');
@@ -66,7 +73,7 @@ const OnboardingTour = () => {
     if (isVisible) {
       updateTargetRect();
 
-      let rafId = null;
+      let rafId: number | null = null;
       const throttledUpdate = () => {
         if (rafId) cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(() => {
@@ -101,7 +108,7 @@ const OnboardingTour = () => {
 
   const step = TOUR_STEPS[currentStep];
   // Calculate tooltip position based on targetRect
-  let tooltipStyle = {};
+  let tooltipStyle: CSSProperties = {};
   let wrapperClass = "absolute z-50 pointer-events-none ";
   
   if (targetRect) {
