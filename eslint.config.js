@@ -15,9 +15,9 @@ import localRules from './tools/eslint-rules/index.js';
  *   - `src/algorithms/**` may not import React or touch the DOM. Those
  *     modules are the pure core of the app (rule R1 in improvement_v2.md).
  *   - `import/no-cycle` keeps the module graph acyclic.
- *   - `local/no-legacy-js-file` blocks *new* plain `.js` / `.jsx` files
- *     under `src/`, so the TypeScript migration cannot silently stall.
- *     Pre-existing files are grandfathered in `.eslint-legacy-allowlist.json`.
+ *   - `local/no-legacy-js-file` blocks plain `.js` / `.jsx` files under
+ *     `src/` unconditionally (the TypeScript migration is complete; there
+ *     is no grandfather list).
  */
 export default tseslint.config(
   {

@@ -227,7 +227,8 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }: TreeRecursionVisual
 
   // Clean up timer on unmount
   useEffect(() => {
-    return () => clearInterval(timerRef.current as ReturnType<typeof setInterval> | undefined);
+    const timer = timerRef.current;
+    return () => clearInterval(timer as ReturnType<typeof setInterval> | undefined);
   }, []);
 
 

@@ -28,7 +28,7 @@ Under the hood, algorithms are pure generators that emit typed steps. The same s
 
 The interface includes light and dark themes, keyboard navigation, optional sound sonification and a command palette.
 
-**Built with:** React 18 and Vite 5, strict TypeScript on the core, Tailwind CSS, Canvas 2D, Three.js, Vitest, fast-check, Playwright and axe.
+**Built with:** React 18 and Vite 8, strict TypeScript throughout `src/`, Tailwind CSS, Canvas 2D, Three.js, Vitest, fast-check, Playwright and axe.
 
 ## Quick start
 

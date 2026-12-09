@@ -83,6 +83,7 @@ export const ThemeProvider = ({ children }: ThemeProviderProps) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components -- provider + hook are colocated by design (ADR 0007)
 export const useTheme = () => {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used within ThemeProvider');

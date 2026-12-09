@@ -237,11 +237,11 @@ These are not style preferences. Most are checked by ESLint or the test suite.
 | Every route is axe-clean | Accessibility is a product requirement, not a follow-up | Playwright + axe in CI |
 | Bundle budgets are respected | A new dependency should be a conscious decision | `pnpm size` |
 
-### Working with legacy files
+### Working with types
 
-The repository still contains legacy `.jsx` visualizers. New files must be `.ts` or `.tsx`; do not add entries to the legacy allowlist. When you touch a legacy file, prefer converting it only when the change is already substantial enough to justify the migration. A drive-by rewrite makes review harder.
+There are no legacy files: every module under `src/` is `.ts` or `.tsx`, `local/no-legacy-js-file` rejects plain `.js`/`.jsx` there unconditionally, and `pnpm typecheck` covers the whole tree (`allowJs`/`checkJs` are off — see ADR 0007). Keep it that way: no `any`, no `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck` in `src/` (the count is zero and lint/CI will flag regressions in review). If a library's types disagree with its runtime, an erased cast at that single boundary — with a comment saying why — is the accepted pattern; a blanket `any` is not.
 
-The typed surface is intentionally smaller than the whole repository. `pnpm typecheck` will not catch type errors in an untouched `.jsx` file; add a test around the behaviour you change instead.
+A few latent behaviours the completion ports preserved on purpose are documented in `execution_tracker.md` (node-id comparisons in the tree visualizers, legacy step fields in `TreeRecursionVisualizer`, the Arena pathfinding lineup). Fixing one needs its own test first, in its own change.
 
 ### Tokens and colours
 

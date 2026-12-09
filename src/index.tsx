@@ -8,7 +8,7 @@ try {
   sessionStorage.removeItem('av:chunk-reload-at');
 } catch (e) {}
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
+const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>

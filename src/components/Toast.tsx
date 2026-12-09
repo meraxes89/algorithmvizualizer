@@ -18,6 +18,7 @@ declare global {
 
 let toastCount = 0;
 
+// eslint-disable-next-line react-refresh/only-export-components -- the toast fn and its container are one module by design (ADR 0007)
 export const toast = {
   success: (message: string) => dispatchToast(message, 'success'),
   error: (message: string) => dispatchToast(message, 'error'),

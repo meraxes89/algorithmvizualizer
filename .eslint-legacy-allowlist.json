@@ -1,7 +1,0 @@
-[
-  "// Grandfathered plain-JavaScript files under src/.",
-  "// New modules must be TypeScript \u2014 see tools/eslint-rules/no-legacy-js-file.js.",
-  "// Entries disappear from this list as each file is converted to .ts/.tsx.",
-  "src/App.jsx",
-  "src/index.jsx"
-]

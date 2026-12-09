@@ -87,7 +87,8 @@ const GridBacktrackingVisualizer = React.memo(({ algorithmId }: GridBacktracking
 
   // Clean up timer on unmount
   useEffect(() => {
-    return () => clearInterval(timerRef.current as number | undefined);
+    const timer = timerRef.current;
+    return () => clearInterval(timer as number | undefined);
   }, []);
 
   // Playback Loop

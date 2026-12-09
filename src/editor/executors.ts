@@ -97,6 +97,9 @@ interface PistonResponse {
 }
 
 // Evaluate JavaScript browser-side
+/* eslint-disable no-console -- runJSInBrowser patches the global console to
+   capture user-code output and forwards it to the real console; the
+   originals are restored in the finally block below. */
 export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunStats }: Pick<ExecutorContext, 'code' | 'setOutput' | 'setError' | 'setRunStats'>) {
   const logs: string[] = [];
   const errors: string[] = [];
@@ -156,6 +159,7 @@ export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunSt
     console.info = originalInfo;
   }
 }
+/* eslint-enable no-console */
 
 // Evaluate Python browser-side using Pyodide (WebAssembly) — 100% offline
 export async function runPythonInBrowser({ code: activeCode, stdin: customInput, pyodideRef, setIsPyodideLoading, setOutput, setError, setRunStats }: Pick<ExecutorContext, 'code' | 'stdin' | 'pyodideRef' | 'setIsPyodideLoading' | 'setOutput' | 'setError' | 'setRunStats'>) {

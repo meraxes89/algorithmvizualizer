@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
@@ -56,7 +57,7 @@ const PageLoader = () => (
   </div>
 );
 
-const PageWrapper = ({ children }) => {
+const PageWrapper = ({ children }: { children: ReactNode }) => {
   return (
     <motion.div
       initial="initial"
@@ -126,10 +127,21 @@ const ROUTE_WARMERS = [
   () => import('./pages/QuizPage'),
 ];
 
+type RouteWarmupConnection = {
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+type NavigatorWithConnection = Navigator & {
+  connection?: RouteWarmupConnection;
+  mozConnection?: RouteWarmupConnection;
+  webkitConnection?: RouteWarmupConnection;
+};
+
 const canWarmRoutes = () => {
   if (typeof navigator === 'undefined') return false;
-  const connection =
-    navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const nav = navigator as NavigatorWithConnection;
+  const connection = nav.connection || nav.mozConnection || nav.webkitConnection;
   if (connection?.saveData) return false;
   if (connection?.effectiveType && /(^|-)2g$/.test(connection.effectiveType)) return false;
   return true;
@@ -139,14 +151,14 @@ const useRouteWarmup = () => {
   useEffect(() => {
     if (!canWarmRoutes()) return;
 
-    const timers = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
     const warm = () => {
       ROUTE_WARMERS.forEach((load, index) => {
         timers.push(setTimeout(() => load().catch(() => {}), index * 300));
       });
     };
 
-    let idleId;
+    let idleId: number | undefined;
     if (typeof window.requestIdleCallback === 'function') {
       idleId = window.requestIdleCallback(warm, { timeout: 4000 });
     } else {
