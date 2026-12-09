@@ -17,7 +17,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType<DPVisualizerProps> }>;
 
 const renderVisualizer = async (algorithmType: string) => {
-  const DPVisualizer = (await loadVisualizer('./DPVisualizer.jsx')).default;
+  const DPVisualizer = (await loadVisualizer('./DPVisualizer')).default;
 
   return render(<DPVisualizer algorithmType={algorithmType} />);
 };

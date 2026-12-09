@@ -32,7 +32,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType<TreeVisualizerProps> }>;
 
 const renderVisualizer = async () => {
-  const TreeVisualizer = (await loadVisualizer('./TreeVisualizer.jsx')).default;
+  const TreeVisualizer = (await loadVisualizer('./TreeVisualizer')).default;
 
   return render(<TreeVisualizer algorithm={preOrderTraversal} algorithmInfo={preOrderInfo} />);
 };

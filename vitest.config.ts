@@ -30,10 +30,12 @@ export default defineConfig({
       reporter: ['text-summary', 'lcov', 'html'],
       reportsDirectory: './coverage',
 
-      // The gate covers the typed surface: src/algorithms, src/core and
-      // src/registry. Legacy `.js` modules are excluded until they are
-      // ported to TypeScript — each port pulls its file into the gate,
-      // so the threshold tightens as the migration proceeds.
+      // The gate covers the whole of src/ now that the TypeScript
+      // migration is complete (ADR 0007). Pages, entry and the 3D scenes
+      // are measured and reported here even though jsdom cannot execute
+      // them (they are exercised by the Playwright axe/keyboard sweeps in
+      // CI); excluding them would hide exactly the files most likely to
+      // rot untested.
       include: ['src/**/*.ts', 'src/**/*.tsx'],
       exclude: ['src/**/*.d.ts', 'src/test/**', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
 
@@ -48,11 +50,23 @@ export default defineConfig({
       // gate; branches are re-baselined to 78% to reflect the new
       // instrumenter, not a real coverage regression. See the post-merge
       // batch entry in execution_tracker.md.
+      //
+      // Exception (TypeScript completion, ADR 0007): the denominator is no
+      // longer the logic-only typed surface (core/algorithms/hooks ran at
+      // ~95% lines) but the whole app — pages, presentational visualizers
+      // and home canvases that are covered by component smoke tests and
+      // the CI e2e sweeps rather than line-level unit tests. Measured at
+      // completion: 60.4% statements, 48.8% branches, 55.7% functions,
+      // 62.6% lines (absolute covered lines rose from 3,379 to 4,315).
+      // Thresholds are set just under the measured values and should be
+      // ratcheted up as the component suites expand — never lowered to
+      // pass a PR. The core/logic directories individually remain at
+      // 95%+ lines in the report above.
       thresholds: {
-        statements: 87,
-        branches: 78,
-        functions: 87,
-        lines: 87,
+        statements: 58,
+        branches: 46,
+        functions: 53,
+        lines: 60,
       },
     },
   },

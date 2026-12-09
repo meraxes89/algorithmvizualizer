@@ -9,7 +9,7 @@ const loadVisualizer = (specifier: string): Promise<{ default: ComponentType }> 
   import(specifier) as Promise<{ default: ComponentType }>;
 
 const renderVisualizer = async () => {
-  const SegmentTreeVisualizer = (await loadVisualizer('./SegmentTreeVisualizer.jsx')).default;
+  const SegmentTreeVisualizer = (await loadVisualizer('./SegmentTreeVisualizer')).default;
 
   return render(<SegmentTreeVisualizer />);
 };

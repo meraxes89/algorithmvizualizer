@@ -65,14 +65,11 @@ These rules are enforced by ESLint, not by review discipline. The relevant confi
 
 ### The TypeScript boundary
 
-The project is migrating from JavaScript to TypeScript incrementally. New source files are `.ts` or `.tsx`. The typed surface (`src/core`, `src/algorithms`, `src/registry` and the hooks around them) is strict TypeScript. Older visualizers remain `.jsx` until they are ported.
+Every file under `src/` is strict TypeScript (`.ts`/`.tsx`); the migration that started in Phase 1 completed in December 2026 ([ADR 0007](adr/0007-typescript-completion.md), superseding [ADR 0003](adr/0003-incremental-typescript.md)). There is no legacy surface left to caveat:
 
-Two consequences matter when reading the code:
-
-- `pnpm typecheck` covers the typed surface, not every legacy component.
-- The coverage gate applies to typed files; a ported file joins the gate when it becomes TypeScript.
-
-The reasoning and trade-offs are in [ADR 0003](adr/0003-incremental-typescript.md).
+- `pnpm typecheck` covers all of `src/` (`allowJs`/`checkJs` are off, so a stray `.js` file would fail loudly instead of being included unchecked).
+- The coverage gate measures the whole app; see the re-baselined thresholds in `vitest.config.ts`.
+- `local/no-legacy-js-file` rejects any plain `.js`/`.jsx` under `src/` unconditionally.
 
 ## The step trace contract
 
@@ -304,7 +301,7 @@ Shared invariants live in `src/test/`. For example, [`sortingInvariants.ts`](../
 
 ### The gates
 
-`pnpm test:coverage` enforces an 86% threshold for statements, branches, functions and lines on the typed surface. Legacy JavaScript is excluded until it is ported; each port pulls its files into the gate instead of lowering the threshold.
+`pnpm test:coverage` enforces thresholds on the whole of `src/` (statements 58%, branches 46%, functions 53%, lines 60% — re-baselined at TypeScript completion, ADR 0007). The logic directories (core, algorithms, hooks, editor, utils) individually sit at 95%+ lines; pages, entry and the 3D scenes are measured and reported even though jsdom cannot execute them, because the Playwright axe/keyboard sweeps cover them in CI.
 
 `pnpm e2e` uses Playwright and axe. It scans all fourteen routes in both themes, plus the open command palette and the open mobile navigation, and runs three keyboard flows. The scan uses axe's default rules with no exception list.
 
@@ -353,7 +350,7 @@ The step-by-step recipe, including tests and the pull-request checklist, is in [
 | **Registry** | The family or display list that makes an algorithm reachable |
 | **Chrome token** | A design token for page surfaces, ink, borders or accent |
 | **Visualization token** | A design token for algorithm state or a rendering surface |
-| **Typed surface** | The TypeScript code covered by `tsc` and the coverage gate; legacy JavaScript is being migrated into it |
+| **Typed surface** | All of `src/` — every module is covered by `tsc` and the coverage gate since the migration completed (ADR 0007) |
 
 ## Known boundaries
 
@@ -361,7 +358,7 @@ The project is deliberately mid-migration. These are the main boundaries to know
 
 - **Two source lists for navigation.** Family registries own implementations; the app registry owns display. Tests keep them in sync, but adding an algorithm still requires both edits.
 - **Metadata is unified for three of the families.** Sorting, searching and pathfinding metadata lives on the family registry entries as a required, typed `meta` field, so registry and metadata cannot drift. Tree and recursion pages still have their own content tables; graph descriptions live with the graph registry, and DP descriptions live inside `DPVisualizer`.
-- **Legacy visualizers remain.** Most `.jsx` components are still outside the strict TypeScript program. New code must be TypeScript; conversion happens one hot file at a time. `TowerOfHanoiVisualizer`, `animationHelpers` and `GraphVisualizer` are the Phase 6 ports; `GraphVisualizer` was chosen by churn, and its port added `.d.ts` boundary shims (`Toast`, `InteractiveGraphBuilder`, `confettiHelper`) so grandfathered files stay out of the checked graph until they convert.
+- **TypeScript migration is complete; its latent bugs are not fixed.** Every `src/` file is typed (ADR 0007), but the types-only ports deliberately preserved behaviour the compiler exposed: string-vs-number node-id comparisons in the tree visualizers that never match, legacy step-field reads in `TreeRecursionVisualizer`, and the Arena's pathfinding lineup names that never match the registry (so its race only runs Dijkstra + A*). Each is documented at its site in the tracker follow-ups; fixing them is separate, test-pinned work. Thirteen `exhaustive-deps` warnings also remain for the same reason.
 - **Arena and home surfaces have local lists.** The arena lineup and home-page suggestions do not yet read the app registry.
 - **The Playground depends on remote engines.** JavaScript and Python can run in the browser; compiled languages use Wandbox, Codex or a configured Piston endpoint. Availability is outside this repository's control.
 - **Native dialogs remain in the Playground.** File creation, deletion and reset still use browser `prompt`/`confirm` in that tool. The graph editor's `prompt`/`alert` flow has been retired.

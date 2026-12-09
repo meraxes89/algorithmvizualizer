@@ -17,7 +17,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType<TreeRecursionVisualizerProps> }>;
 
 const renderVisualizer = async (algorithmId: string) => {
-  const TreeRecursionVisualizer = (await loadVisualizer('./TreeRecursionVisualizer.jsx')).default;
+  const TreeRecursionVisualizer = (await loadVisualizer('./TreeRecursionVisualizer')).default;
 
   return render(<TreeRecursionVisualizer algorithmId={algorithmId} />);
 };

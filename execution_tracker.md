@@ -363,6 +363,66 @@ bundle budget OK. Playwright/Lighthouse remain CI-only on this host.
 
 ---
 
+## TypeScript completion (2026-12-09, branch `refactor/typescript-completion`)
+
+ADR 0003's incremental migration is finished: **zero `.js`/`.jsx` files remain under `src/`**
+(72 files / 14,630 lines ported, types only, no behaviour changes). Recorded in ADR 0007.
+
+- [x] Phase 0 — pruned 32 stale allowlist entries (files deleted by the Phase 2 ports)
+- [x] Phase 1 — foundation: motion/renderLoop/threeDisposal/useCanvasPalette/animatedFavicon;
+  soundEngine + confettiHelper (shim deleted); data modules; ThemeContext; editor trio;
+  Toast + InteractiveGraphBuilder (shims deleted). 128 tests added for the newly typed logic
+  (fake WebAudio graph, fetch-mocked executors, fake Monaco/Pyodide, canvas/IO stubs,
+  real three disposal spies). Added `@types/three`, `@types/canvas-confetti`
+- [x] Phase 2 — UI primitives, chrome, educational components, home canvases, GridCanvas.
+  Added `@types/react-syntax-highlighter`
+- [x] Phase 3 — all ten tested visualizers ported (Tree, DP, GridBacktracking, PathFinding +
+  PathFinding3D pulled forward, Heap, BST, AVL, SegmentTree, Trie, TreeRecursion);
+  test loader paths flipped `.jsx` → extensionless, assertions untouched
+- [x] Phase 4 — test-first `SortingVisualizer.test.tsx` (6) and `SearchingVisualizer.test.tsx` (5)
+  written against the legacy `.jsx` and green before the ports; Sorting3DVisualizer ported
+- [x] Phase 5 — all 13 pages + `App.tsx` + `index.tsx`
+- [x] Phase 6 — end state: allowlist file deleted, `no-legacy-js-file` unconditional,
+  `allowJs/checkJs: false`, dead `MemoryStackInspector` (zero importers) deleted rather than
+  carried, docs + ADR 0007. Coverage re-baselined once with measured values (see below)
+
+Verified at completion: typecheck clean over all of `src/`, lint 0 errors, **515 tests**,
+build + bundle budget OK. Zero `any` / `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck` in `src/`.
+
+Coverage decision (ADR 0007): the gate now measures the whole app instead of the logic-only
+surface, so thresholds were re-baselined in one documented step to just under measured values —
+statements 60.4→**58**, branches 48.8→**46**, functions 55.7→**53**, lines 62.6→**60**.
+Absolute covered lines rose 3,379 → 4,315 and core/algorithms/hooks/editor/utils individually
+remain at 95%+ lines. Ratchet up from here; never lower again to pass a PR.
+
+Warning pass: console patching in `executors.ts` (scoped disable, restore-in-finally) and the
+two fast-refresh colocations (`Toast`, `ThemeContext`) got justified disables; the two
+ref-in-cleanup sites were fixed the linter's way (copy ref to a local — the refs are never
+assigned, so behaviour is identical). **13 `exhaustive-deps` warnings remain** (Arena,
+Playground, PathFinding, DP, Tree, TreeRecursion, TowerOfHanoi, GridBacktracking,
+OnboardingTour, PathFinding3D): each omission is a behaviour decision, deferred as follow-ups.
+
+Latent behaviours found by the compiler, preserved deliberately (each needs a test-pinned fix
+as separate work):
+
+- Tree visualizers (BST/AVL/Heap/Trie): node-state lookups compare string keys from
+  `Object.entries(view.states)` against numeric node ids with `===` — always false, so
+  deleting/found/successor highlights never fire. Also a `'delete'` log case outside the
+  typed `TreeLogEntry` union in the same files
+- `TreeRecursionVisualizer` still reads legacy step fields (`nodeId`/`type`/`returnValue`)
+  that the typed `RecursionStep` never yields (visual equivalents: `view.active`/`t`)
+- `ArenaPage` pathfinding lineup names (`'Breadth-First Search (BFS)'`) never match registry
+  names (`'Breadth-First Search'`), so the pathfinding race only ever runs Dijkstra + A*
+- `TransformComponent` receives `wrapperClassName`/`contentClassName`, which
+  react-zoom-pan-pinch v4 ignores (renamed `wrapperClass`/`contentClass`) — in both
+  PathFindingVisualizer and SortingVisualizer; fixing changes layout
+- `GridCanvas` reads `colors.background`, which is not a viz token (undefined at runtime;
+  the fill is a no-op) — preserved rather than substituted with `canvas`
+- `StepControls` consumers pass an unused `onResume` prop (accepted-and-ignored, typed)
+- `TiltCard` receives an unconsumed `breathingDelay` prop from CategoriesPage (typed optional)
+
+---
+
 ## Repository remotes
 
 Decided 2026-10-22, Phase 1 risk register ("Dual remotes (GitHub + GitLab) diverge").

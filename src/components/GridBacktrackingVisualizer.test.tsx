@@ -17,7 +17,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType<GridBacktrackingVisualizerProps> }>;
 
 const renderVisualizer = async (algorithmId: string) => {
-  const GridBacktrackingVisualizer = (await loadVisualizer('./GridBacktrackingVisualizer.jsx'))
+  const GridBacktrackingVisualizer = (await loadVisualizer('./GridBacktrackingVisualizer'))
     .default;
 
   return render(<GridBacktrackingVisualizer algorithmId={algorithmId} />);
