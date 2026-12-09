@@ -1,9 +1,105 @@
 import { LANGUAGES, WANDBOX_COMPILERS } from './languages';
+import type { LanguageKey } from './languages';
+
+// Pyodide is loaded at runtime from a CDN script (see
+// `runPythonInBrowser`), which installs `window.loadPyodide`. Only the
+// surface used below is declared, locally in this file.
+interface PyodideLoadOptions {
+  indexURL: string;
+}
+
+export interface PyodideInstance {
+  runPythonAsync(code: string): Promise<unknown>;
+}
+
+declare global {
+  interface Window {
+    loadPyodide?: (options: PyodideLoadOptions) => Promise<PyodideInstance>;
+  }
+}
+
+export interface PyodideRefLike {
+  current: PyodideInstance | null;
+}
+
+export interface RunStats {
+  success: boolean;
+  stage: string;
+  timeMs?: number;
+  version?: string;
+  code?: number;
+  signal?: string | null;
+}
+
+export type SetOutput = (value: string) => void;
+export type SetError = (value: string) => void;
+export type SetRunStats = (value: RunStats) => void;
+export type SetIsPyodideLoading = (value: boolean) => void;
+
+export interface PlaygroundFileEntry {
+  path: string;
+  content: string;
+  type: 'file';
+}
+
+export interface PlaygroundFolderEntry {
+  path: string;
+  type: 'folder';
+}
+
+export type PlaygroundFileSystemEntry = PlaygroundFileEntry | PlaygroundFolderEntry;
+
+// The single context object built by `PlaygroundPage.handleRun` and
+// forwarded (sometimes with `isFallback` added) between the executors
+// below. Each executor only reads the subset it destructures.
+export interface ExecutorContext {
+  code: string;
+  langKey: LanguageKey;
+  fileSystem: PlaygroundFileSystemEntry[];
+  activeFilePath: string;
+  stdin: string;
+  pistonEndpoint: string;
+  pistonToken: string;
+  isFallback?: boolean;
+  pyodideRef: PyodideRefLike;
+  setIsPyodideLoading: SetIsPyodideLoading;
+  setOutput: SetOutput;
+  setError: SetError;
+  setRunStats: SetRunStats;
+}
+
+interface WandboxResponse {
+  program_output?: string;
+  program_error?: string;
+  compiler_error?: string;
+  status?: string;
+}
+
+interface CodeXResponse {
+  output?: string;
+  error?: string;
+  success?: boolean;
+  data?: string;
+}
+
+interface PistonResult {
+  code?: number;
+  stderr?: string;
+  stdout?: string;
+  output?: string;
+  signal?: string | null;
+}
+
+interface PistonResponse {
+  compile?: PistonResult;
+  run?: PistonResult;
+  version?: string;
+}
 
 // Evaluate JavaScript browser-side
-export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunStats }) {
-  const logs = [];
-  const errors = [];
+export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunStats }: Pick<ExecutorContext, 'code' | 'setOutput' | 'setError' | 'setRunStats'>) {
+  const logs: string[] = [];
+  const errors: string[] = [];
 
   // Backup original console methods
   const originalLog = console.log;
@@ -11,19 +107,19 @@ export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunSt
   const originalWarn = console.warn;
   const originalInfo = console.info;
 
-  console.log = (...args) => {
+  console.log = (...args: unknown[]) => {
     logs.push(args.map(arg => typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)).join(' '));
     originalLog.apply(console, args);
   };
-  console.error = (...args) => {
+  console.error = (...args: unknown[]) => {
     errors.push(args.map(arg => typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)).join(' '));
     originalError.apply(console, args);
   };
-  console.warn = (...args) => {
+  console.warn = (...args: unknown[]) => {
     logs.push('[WARN] ' + args.map(arg => typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)).join(' '));
     originalWarn.apply(console, args);
   };
-  console.info = (...args) => {
+  console.info = (...args: unknown[]) => {
     logs.push('[INFO] ' + args.map(arg => typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)).join(' '));
     originalInfo.apply(console, args);
   };
@@ -46,7 +142,7 @@ export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunSt
       version: 'V8 (Local Browser)'
     });
   } catch (err) {
-    setError(err.stack || err.message || 'Runtime Error');
+    setError(err instanceof Error ? err.stack || err.message || 'Runtime Error' : 'Runtime Error');
     setRunStats({
       success: false,
       stage: 'Browser Execution Runtime',
@@ -62,7 +158,7 @@ export function runJSInBrowser({ code: activeCode, setOutput, setError, setRunSt
 }
 
 // Evaluate Python browser-side using Pyodide (WebAssembly) — 100% offline
-export async function runPythonInBrowser({ code: activeCode, stdin: customInput, pyodideRef, setIsPyodideLoading, setOutput, setError, setRunStats }) {
+export async function runPythonInBrowser({ code: activeCode, stdin: customInput, pyodideRef, setIsPyodideLoading, setOutput, setError, setRunStats }: Pick<ExecutorContext, 'code' | 'stdin' | 'pyodideRef' | 'setIsPyodideLoading' | 'setOutput' | 'setError' | 'setRunStats'>) {
   const startTime = performance.now();
   try {
     // Load Pyodide once and cache it in a ref
@@ -80,7 +176,7 @@ export async function runPythonInBrowser({ code: activeCode, stdin: customInput,
         });
       }
 
-      const pyodide = await window.loadPyodide({
+      const pyodide = await window.loadPyodide!({
         indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/',
       });
       pyodideRef.current = pyodide;
@@ -92,6 +188,9 @@ export async function runPythonInBrowser({ code: activeCode, stdin: customInput,
     setOutput('Executing...');
 
     const pyodide = pyodideRef.current;
+    if (!pyodide) {
+      throw new Error('Pyodide runtime failed to initialize');
+    }
 
     // Setup stdout/stderr capture and stdin simulation
     const setupCode = `
@@ -119,14 +218,17 @@ builtins.input = _mock_input
     try {
       await pyodide.runPythonAsync(activeCode);
     } catch (pyErr) {
-      const stderr = await pyodide.runPythonAsync('_stderr_buf.getvalue()');
-      setError(stderr || pyErr.message);
+      const stderrResult: unknown = await pyodide.runPythonAsync('_stderr_buf.getvalue()');
+      const stderr = typeof stderrResult === 'string' ? stderrResult : '';
+      setError(stderr || (pyErr instanceof Error ? pyErr.message : ''));
       setRunStats({ success: false, stage: 'Runtime Error', version: 'Pyodide (Browser)' });
       return;
     }
 
-    const stdout = await pyodide.runPythonAsync('_stdout_buf.getvalue()');
-    const stderr = await pyodide.runPythonAsync('_stderr_buf.getvalue()');
+    const stdoutResult: unknown = await pyodide.runPythonAsync('_stdout_buf.getvalue()');
+    const stderrResult: unknown = await pyodide.runPythonAsync('_stderr_buf.getvalue()');
+    const stdout = typeof stdoutResult === 'string' ? stdoutResult : '';
+    const stderr = typeof stderrResult === 'string' ? stderrResult : '';
     const endTime = performance.now();
 
     setOutput(stdout);
@@ -139,13 +241,13 @@ builtins.input = _mock_input
     });
   } catch (err) {
     setIsPyodideLoading(false);
-    setError(`Failed to initialize Python runtime:\n${err.message}`);
+    setError(`Failed to initialize Python runtime:\n${err instanceof Error ? err.message : 'Unknown error'}`);
     setRunStats({ success: false, stage: 'Runtime Load Error', version: 'Pyodide' });
   }
 }
 
 // Run code on Wandbox — primary free cloud engine (no auth, supports stdin)
-export async function runOnWandbox(ctx) {
+export async function runOnWandbox(ctx: ExecutorContext) {
 const {
   langKey: selectedLang,
   fileSystem,
@@ -200,7 +302,7 @@ const {
       throw new Error(`Wandbox returned HTTP ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: WandboxResponse = await response.json();
 
     const stdout = data.program_output || '';
     const stderr = data.program_error || '';
@@ -233,7 +335,7 @@ const {
 }
 
 // CodeX API — fallback cloud engine
-export async function runOnCodeX(ctx) {
+export async function runOnCodeX(ctx: ExecutorContext) {
 const {
   langKey: selectedLang,
   code: activeCode,
@@ -261,7 +363,7 @@ const {
       throw new Error(`CodeX returned HTTP ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: CodeXResponse = await response.json();
 
     if (data.output !== undefined || data.error !== undefined) {
       // CodeX v2-style response
@@ -290,14 +392,14 @@ const {
     setError(
       `All cloud engines are currently unavailable.\n\n` +
       `Tried: Wandbox → CodeX\n` +
-      `Last error: ${err.message}`
+      `Last error: ${err instanceof Error ? err.message : 'Unknown error'}`
     );
     setRunStats({ success: false, stage: 'Cloud Error', version: isFallback ? 'Wandbox+CodeX' : 'CodeX' });
   }
 }
 
 // Run code using custom self-hosted Piston server
-export async function runOnPiston(ctx) {
+export async function runOnPiston(ctx: ExecutorContext) {
 const {
   langKey: selectedLang,
   fileSystem,
@@ -310,7 +412,7 @@ const {
 } = ctx;
 
   try {
-    const headers = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
 
@@ -324,7 +426,7 @@ const {
       body: JSON.stringify({
         language: LANGUAGES[selectedLang].codexLang,
         version: '*',
-        files: fileSystem.filter(f => f.type === 'file').map(f => ({
+        files: fileSystem.filter((f): f is PlaygroundFileEntry => f.type === 'file').map(f => ({
           name: f.path,
           content: f.content
         })),
@@ -350,7 +452,7 @@ const {
       throw new Error(`Execution server returned status code ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: PistonResponse = await response.json();
 
     // Check compile errors first
     if (data.compile && data.compile.code !== 0) {
@@ -384,7 +486,7 @@ const {
     setError(
       `Connection Error:\n` +
       `Failed to reach code execution server at: "${pistonEndpoint}"\n\n` +
-      `Details: ${err.message}`
+      `Details: ${err instanceof Error ? err.message : 'Unknown error'}`
     );
   }
 }

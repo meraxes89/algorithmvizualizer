@@ -1,8 +1,23 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import type { ReactNode } from 'react';
 
-const ThemeContext = createContext();
+type ThemeToggleEvent = {
+  clientX: number;
+  clientY: number;
+};
 
-const readInitialDark = () => {
+type ThemeContextValue = {
+  isDark: boolean;
+  toggleTheme: (event?: ThemeToggleEvent) => void;
+};
+
+type ThemeProviderProps = {
+  children: ReactNode;
+};
+
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+const readInitialDark = (): boolean => {
   try {
     if (document.documentElement.classList.contains('dark')) return true;
     const saved = localStorage.getItem('av-theme');
@@ -11,7 +26,7 @@ const readInitialDark = () => {
   return false;
 };
 
-export const ThemeProvider = ({ children }) => {
+export const ThemeProvider = ({ children }: ThemeProviderProps) => {
   const [isDark, setIsDark] = useState(readInitialDark);
   const isDarkRef = useRef(isDark);
 
@@ -23,7 +38,7 @@ export const ThemeProvider = ({ children }) => {
     } catch (e) {}
   }, [isDark]);
 
-  const toggleTheme = useCallback((e) => {
+  const toggleTheme = useCallback((e?: ThemeToggleEvent) => {
     const next = !isDarkRef.current;
     isDarkRef.current = next;
     setIsDark(next);

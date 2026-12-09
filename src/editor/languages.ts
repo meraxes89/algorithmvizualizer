@@ -1,4 +1,14 @@
-export const LANGUAGE_ICONS = {
+export type LanguageKey = 'c' | 'cpp' | 'java' | 'javascript' | 'python';
+
+export interface LanguageConfig {
+  name: string;
+  codexLang: string;
+  monacoLang: string;
+  fileName: string;
+  template: string;
+}
+
+export const LANGUAGE_ICONS: Record<LanguageKey, string> = {
   c:          'C',
   cpp:        'C++',
   java:       'JAVA',
@@ -7,7 +17,7 @@ export const LANGUAGE_ICONS = {
 };
 
 // Wandbox compiler IDs — confirmed from https://wandbox.org/api/list.json
-export const WANDBOX_COMPILERS = {
+export const WANDBOX_COMPILERS: Record<LanguageKey, string> = {
   c:          'gcc-13.2.0-c',
   cpp:        'gcc-13.2.0',
   java:       'openjdk-jdk-21+35',
@@ -15,7 +25,7 @@ export const WANDBOX_COMPILERS = {
   python:     'cpython-3.12.0',
 };
 
-export const LANGUAGES = {
+export const LANGUAGES: Record<LanguageKey, LanguageConfig> = {
   c: {
     name: 'C',
     codexLang: 'c',

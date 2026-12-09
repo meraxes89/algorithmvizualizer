@@ -1,18 +1,48 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
 import { Plus, Trash2, MousePointer2, ArrowRight, ToggleLeft, ToggleRight } from 'lucide-react';
 import { viz } from '../../theme/vizTokens';
 
-const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGraph }) => {
+/** A vertex pinned to a canvas position. */
+type BuilderNode = {
+  id: number;
+  label: string;
+  x: number;
+  y: number;
+};
+
+/** An edge of the graph. */
+type BuilderEdge = {
+  from: number;
+  to: number;
+  weight: number;
+};
+
+/** The graph shape the builder takes in and reports back. */
+export type BuilderGraph = {
+  vertices?: readonly BuilderNode[];
+  edges?: readonly BuilderEdge[];
+  isDirected?: boolean;
+};
+
+type BuilderMode = 'select' | 'addNode' | 'addEdge' | 'delete';
+
+type InteractiveGraphBuilderProps = {
+  isOpen: boolean;
+  initialGraph?: BuilderGraph;
+  onGraphChange?: (graph: BuilderGraph) => void;
+};
+
+const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGraph }: InteractiveGraphBuilderProps) => {
   // Seed from the live graph so opening the builder shows the current
   // graph instead of an empty canvas.
-  const [nodes, setNodes] = useState(() => initialGraph?.vertices ?? []);
-  const [edges, setEdges] = useState(() => initialGraph?.edges ?? []);
+  const [nodes, setNodes] = useState<BuilderNode[]>(() => (initialGraph?.vertices ? [...initialGraph.vertices] : []));
+  const [edges, setEdges] = useState<BuilderEdge[]>(() => (initialGraph?.edges ? [...initialGraph.edges] : []));
   const [isDirected, setIsDirected] = useState(() => initialGraph?.isDirected ?? false);
-  const [mode, setMode] = useState('select'); // select, addNode, addEdge, delete
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [edgeStart, setEdgeStart] = useState(null);
+  const [mode, setMode] = useState<BuilderMode>('select'); // select, addNode, addEdge, delete
+  const [selectedNode, setSelectedNode] = useState<BuilderNode | null>(null);
+  const [edgeStart, setEdgeStart] = useState<BuilderNode | null>(null);
   const [edgeWeight, setEdgeWeight] = useState(1);
-  const svgRef = useRef(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   // Keep the latest callback in a ref so a new inline function identity on
   // every parent render cannot retrigger the effect below.
@@ -34,7 +64,7 @@ const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGrap
     onGraphChangeRef.current?.({ vertices: nodes, edges, isDirected });
   }, [nodes, edges, isDirected]);
 
-  const handleSvgClick = (e) => {
+  const handleSvgClick = (e: ReactMouseEvent<SVGSVGElement>) => {
     if (mode === 'addNode' && svgRef.current) {
       const rect = svgRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -53,7 +83,7 @@ const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGrap
     }
   };
 
-  const handleNodeClick = (e, node) => {
+  const handleNodeClick = (e: ReactMouseEvent<SVGGElement>, node: BuilderNode) => {
     e.stopPropagation();
 
     if (mode === 'select') {
@@ -84,8 +114,9 @@ const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGrap
     }
   };
 
-  const handleNodeDrag = (e, node) => {
+  const handleNodeDrag = (e: MouseEvent, node: BuilderNode) => {
     if (mode !== 'select') return;
+    if (!svgRef.current) return;
 
     const rect = svgRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -280,7 +311,7 @@ const InteractiveGraphBuilder = React.memo(({ onGraphChange, isOpen, initialGrap
               key={node.id}
               onMouseDown={() => {
                 if (mode === 'select') {
-                  const handleMouseMove = (e) => handleNodeDrag(e, node);
+                  const handleMouseMove = (e: MouseEvent) => handleNodeDrag(e, node);
                   const handleMouseUp = () => {
                     document.removeEventListener('mousemove', handleMouseMove);
                     document.removeEventListener('mouseup', handleMouseUp);

@@ -1,4 +1,29 @@
-export const recursionAlgorithmsData = {
+export interface RecursionAlgorithmEntry {
+  name: string;
+  description: string;
+  complexities: {
+    time: string;
+    space: string;
+  };
+  code: string;
+}
+
+export type RecursionAlgorithmId =
+  | 'factorial'
+  | 'fibonacci'
+  | 'permutations'
+  | 'combinationSum'
+  | 'generateParentheses'
+  | 'subsets'
+  | 'nQueens'
+  | 'sudoku'
+  | 'ratInMaze'
+  | 'knightsTour'
+  | 'towerOfHanoi';
+
+export type RecursionAlgorithmsData = Record<RecursionAlgorithmId, RecursionAlgorithmEntry>;
+
+export const recursionAlgorithmsData: RecursionAlgorithmsData = {
   factorial: {
     name: "Factorial",
     description: "Calculates the factorial of a non-negative integer n (n!). The base case is 0! = 1. For n > 0, n! = n * (n-1)!.",

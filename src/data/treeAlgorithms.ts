@@ -2,7 +2,55 @@
 // Metadata for each tree algorithm used by TreeAlgorithms page.
 // Each entry contains a name, description, time/space complexity, and optional UI input flag.
 
-export const treeAlgorithmData = {
+export type TreeAlgorithmInputValue =
+  | number
+  | string
+  | number[]
+  | { l: number; r: number }
+  | { index: number; newVal: number };
+
+export interface TreeAlgorithmEntry {
+  name: string;
+  description: string;
+  timeComplexity: string;
+  spaceComplexity: string;
+  inputRequired: boolean;
+  inputValue?: TreeAlgorithmInputValue;
+}
+
+export interface TreeAlgorithmData {
+  traversals: {
+    preOrder: TreeAlgorithmEntry;
+    inOrder: TreeAlgorithmEntry;
+    postOrder: TreeAlgorithmEntry;
+    levelOrder: TreeAlgorithmEntry;
+  };
+  bst: {
+    insert: TreeAlgorithmEntry;
+    delete: TreeAlgorithmEntry;
+    search: TreeAlgorithmEntry;
+  };
+  avl: {
+    insert: TreeAlgorithmEntry;
+  };
+  heap: {
+    insert: TreeAlgorithmEntry;
+    delete: TreeAlgorithmEntry;
+    heapify: TreeAlgorithmEntry;
+  };
+  trie: {
+    insert: TreeAlgorithmEntry;
+    search: TreeAlgorithmEntry;
+    delete: TreeAlgorithmEntry;
+  };
+  segmentTree: {
+    build: TreeAlgorithmEntry;
+    query: TreeAlgorithmEntry;
+    update: TreeAlgorithmEntry;
+  };
+}
+
+export const treeAlgorithmData: TreeAlgorithmData = {
   traversals: {
     preOrder: {
       name: 'Pre‑order Traversal',

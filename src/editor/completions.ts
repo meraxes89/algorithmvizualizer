@@ -1,7 +1,45 @@
-export function registerCompletions(monaco) {
+// Minimal local surface of the Monaco API used below (the `monaco`
+// object passed in by `@monaco-editor/react`'s `onMount`): the two
+// enum-like objects and `registerCompletionItemProvider` with a
+// `provideCompletionItems` that returns `{ suggestions }`. The real
+// Monaco `CompletionItem` also requires a `range`, which this file
+// has never supplied, so the full `monaco-editor` types are
+// deliberately not imported here.
+interface MonacoCompletionItem {
+  label: string;
+  kind: number;
+  insertText: string;
+  insertTextRules?: number;
+  detail?: string;
+  documentation?: string;
+}
+
+interface MonacoCompletionProvider {
+  triggerCharacters?: string[];
+  provideCompletionItems: () => { suggestions: MonacoCompletionItem[] };
+}
+
+export interface MonacoLike {
+  languages: {
+    CompletionItemKind: {
+      Snippet: number;
+      Keyword: number;
+      Function: number;
+    };
+    CompletionItemInsertTextRule: {
+      InsertAsSnippet: number;
+    };
+    registerCompletionItemProvider: (
+      language: string,
+      provider: MonacoCompletionProvider,
+    ) => unknown;
+  };
+}
+
+export function registerCompletions(monaco: MonacoLike) {
   const { CompletionItemKind, CompletionItemInsertTextRule } = monaco.languages;
 
-  const snippetItem = (label, insertText, detail, doc) => ({
+  const snippetItem = (label: string, insertText: string, detail: string, doc: string): MonacoCompletionItem => ({
     label,
     kind: CompletionItemKind.Snippet,
     insertText,
@@ -9,13 +47,13 @@ export function registerCompletions(monaco) {
     detail,
     documentation: doc,
   });
-  const kwItem = (label, detail) => ({
+  const kwItem = (label: string, detail: string): MonacoCompletionItem => ({
     label,
     kind: CompletionItemKind.Keyword,
     insertText: label,
     detail,
   });
-  const fnItem = (label, insertText, detail) => ({
+  const fnItem = (label: string, insertText: string, detail: string): MonacoCompletionItem => ({
     label,
     kind: CompletionItemKind.Function,
     insertText,

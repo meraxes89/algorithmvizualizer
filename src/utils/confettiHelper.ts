@@ -2,9 +2,9 @@ import confetti from 'canvas-confetti';
 import { soundEngine } from './soundEngine';
 import { DEFAULT_CONFETTI, TAILWIND_COLORS } from '../theme/confettiPalette';
 
-export const getColorsFromTailwind = (colorString) => {
+export const getColorsFromTailwind = (colorString: string | undefined): string[] => {
   if (!colorString) return DEFAULT_CONFETTI;
-  const colors = [];
+  const colors: string[] = [];
   const words = colorString.split('-');
   words.forEach(word => {
     if (TAILWIND_COLORS[word]) colors.push(TAILWIND_COLORS[word]);
@@ -12,7 +12,7 @@ export const getColorsFromTailwind = (colorString) => {
   return colors.length > 0 ? colors : DEFAULT_CONFETTI;
 };
 
-export const triggerVictoryConfetti = (colors = DEFAULT_CONFETTI) => {
+export const triggerVictoryConfetti = (colors: string[] = DEFAULT_CONFETTI): void => {
   try {
     // Play pentatonic victory audio chord
     soundEngine.playSuccess();
@@ -21,7 +21,7 @@ export const triggerVictoryConfetti = (colors = DEFAULT_CONFETTI) => {
     const animationEnd = Date.now() + duration;
     const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 2147483647 };
 
-    const randomInRange = (min, max) => Math.random() * (max - min) + min;
+    const randomInRange = (min: number, max: number): number => Math.random() * (max - min) + min;
 
     const interval = setInterval(function() {
       const timeLeft = animationEnd - Date.now();

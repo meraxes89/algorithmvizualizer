@@ -30,7 +30,6 @@
   "src/components/SortingVisualizer.jsx",
   "src/components/SoundControls.jsx",
   "src/components/TiltCard.jsx",
-  "src/components/Toast.jsx",
   "src/components/TreeRecursionVisualizer.jsx",
   "src/components/TreeVisualizer.jsx",
   "src/components/TrieVisualizer.jsx",
@@ -38,7 +37,6 @@
   "src/components/educational/ComparisonMode.jsx",
   "src/components/educational/CustomTestCases.jsx",
   "src/components/educational/ExplanationPanel.jsx",
-  "src/components/educational/InteractiveGraphBuilder.jsx",
   "src/components/educational/StepControls.jsx",
   "src/components/home/LiveSortCanvas.jsx",
   "src/components/home/MicroViz.jsx",
@@ -47,12 +45,6 @@
   "src/components/ui/AppFooter.jsx",
   "src/components/ui/PageShell.jsx",
   "src/components/ui/SegmentedTabs.jsx",
-  "src/context/ThemeContext.jsx",
-  "src/data/recursionAlgorithms.js",
-  "src/data/treeAlgorithms.js",
-  "src/editor/completions.js",
-  "src/editor/executors.js",
-  "src/editor/languages.js",
   "src/index.jsx",
   "src/pages/ArenaPage.jsx",
   "src/pages/CategoriesPage.jsx",
@@ -66,7 +58,5 @@
   "src/pages/RecursionAlgorithms.jsx",
   "src/pages/SearchingPage.jsx",
   "src/pages/SortingPage.jsx",
-  "src/pages/TreeAlgorithms.jsx",
-  "src/utils/confettiHelper.js",
-  "src/utils/soundEngine.js"
+  "src/pages/TreeAlgorithms.jsx"
 ]

@@ -2,28 +2,42 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
+type ToastType = 'success' | 'error' | 'info';
+
+type ToastItem = {
+  id: number;
+  message: string;
+  type: ToastType;
+};
+
+declare global {
+  interface WindowEventMap {
+    'add-toast': CustomEvent<ToastItem>;
+  }
+}
+
 let toastCount = 0;
 
 export const toast = {
-  success: (message) => dispatchToast(message, 'success'),
-  error: (message) => dispatchToast(message, 'error'),
-  info: (message) => dispatchToast(message, 'info'),
+  success: (message: string) => dispatchToast(message, 'success'),
+  error: (message: string) => dispatchToast(message, 'error'),
+  info: (message: string) => dispatchToast(message, 'info'),
 };
 
-const dispatchToast = (message, type) => {
-  const event = new CustomEvent('add-toast', { detail: { id: ++toastCount, message, type } });
+const dispatchToast = (message: string, type: ToastType) => {
+  const event = new CustomEvent<ToastItem>('add-toast', { detail: { id: ++toastCount, message, type } });
   window.dispatchEvent(event);
 };
 
 const MAX_TOASTS = 5;
 
 const ToastContainer = () => {
-  const [toasts, setToasts] = useState([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
-    const timers = new Set();
+    const timers = new Set<ReturnType<typeof setTimeout>>();
 
-    const handleAddToast = (event) => {
+    const handleAddToast = (event: CustomEvent<ToastItem>) => {
       const newToast = event.detail;
       setToasts(prev => {
         const next = [...prev, newToast];
@@ -44,7 +58,7 @@ const ToastContainer = () => {
     };
   }, []);
 
-  const removeToast = (id) => {
+  const removeToast = (id: number) => {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
