@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, type ChangeEvent } from 'react';
 import { Play, Settings, MessageSquare, Shuffle } from 'lucide-react';
 import { SPEED_PRESETS } from '../utils/animationHelpers';
 import {
@@ -13,6 +13,32 @@ import {
 } from '../algorithms/trees/segment-tree/segment-tree';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { TreeGenerator, TreeLogEntry, TreeStep } from '../core/steps';
+import type { SegType, SegmentNode } from '../algorithms/trees/segment-tree/segment-tree';
+
+/**
+ * A segment-tree node as drawn: `layoutSegmentTree` assigns `x`/`y` to
+ * every node it returns, so laid-out nodes carry coordinates as required
+ * numbers, not the `SegmentNode` optionals.
+ */
+type LaidOutSegmentNode = SegmentNode & {
+  x: number;
+  y: number;
+  left: LaidOutSegmentNode | null;
+  right: LaidOutSegmentNode | null;
+};
+
+/**
+ * The segment tree in laid-out form, as held in component state.
+ * `svgWidth`/`svgHeight` are absent from the initial empty layout and
+ * fall back at render.
+ */
+type SegmentTreeLayout = {
+  nodes: LaidOutSegmentNode[];
+  edges: { from: LaidOutSegmentNode; to: LaidOutSegmentNode }[];
+  svgWidth?: number;
+  svgHeight?: number;
+};
 
 /* ------------------------------------------------------------------ */
 /*  SegmentTreeVisualizer                                             */
@@ -20,14 +46,14 @@ import { collectSteps } from '../core/playback';
 
 const SegmentTreeVisualizer = React.memo(() => {
   // Tree state
-  const [baseArray, setBaseArray] = useState([]);
-  const [segRoot, setSegRoot] = useState(null);
-  const [treeData, setTreeData] = useState({ nodes: [], edges: [] });
-  const [treeType, setTreeType] = useState(SEG_TYPES.SUM);
+  const [baseArray, setBaseArray] = useState<number[]>([]);
+  const [segRoot, setSegRoot] = useState<SegmentNode | null>(null);
+  const [treeData, setTreeData] = useState<SegmentTreeLayout>({ nodes: [], edges: [] });
+  const [treeType, setTreeType] = useState<SegType>(SEG_TYPES.SUM);
 
   // Animation state
   // The trace of the operation being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<TreeStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.MEDIUM,
@@ -56,19 +82,19 @@ const SegmentTreeVisualizer = React.memo(() => {
   const [updateVal, setUpdateVal] = useState('');
   
   // UI Panels
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
   const [showSettings, setShowSettings] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
 
 
-  const logEndRef = useRef(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
   
   // Need a stable ref for operations that update UI
-  const rootRef = useRef(null);
+  const rootRef = useRef<SegmentNode | null>(null);
 
-  const refreshLayout = useCallback((root) => {
+  const refreshLayout = useCallback((root: SegmentNode | null) => {
     if (!root) return;
-    setTreeData(layoutSegmentTree(root));
+    setTreeData(layoutSegmentTree(root) as SegmentTreeLayout);
   }, []);
 
   // Init
@@ -90,7 +116,7 @@ const SegmentTreeVisualizer = React.memo(() => {
 
   /* ---------- operations ---------- */
 
-  const initTreeWithArray = (arr, type) => {
+  const initTreeWithArray = (arr: readonly number[], type: SegType) => {
     setBaseArray([...arr]);
     setArrayInput(arr.join(', '));
     const root = buildSegmentTreeSync(arr, type);
@@ -107,9 +133,9 @@ const SegmentTreeVisualizer = React.memo(() => {
     setTrace([]);
   };
 
-  const handleTypeChange = (e) => {
+  const handleTypeChange = (e: ChangeEvent<HTMLSelectElement>) => {
     if (isRunning) return;
-    const newType = e.target.value;
+    const newType = e.target.value as SegType;
     setTreeType(newType);
     clearAnimation();
     initTreeWithArray(baseArray, newType);
@@ -132,7 +158,7 @@ const SegmentTreeVisualizer = React.memo(() => {
       return;
     }
 
-    setTrace(collectSteps(querySegmentTree(segRoot, treeType, l, r)));
+    setTrace(collectSteps(querySegmentTree(segRoot, treeType, l, r) as unknown as TreeGenerator));
   };
 
   const handleUpdate = () => {
@@ -148,12 +174,12 @@ const SegmentTreeVisualizer = React.memo(() => {
     setBaseArray(newArr);
     setArrayInput(newArr.join(', '));
 
-    setTrace(collectSteps(updateSegmentTree(segRoot, treeType, idx, val)));
+    setTrace(collectSteps(updateSegmentTree(segRoot, treeType, idx, val) as unknown as TreeGenerator));
   };
 
   /* ---------- UI Node Styling ---------- */
 
-  const getGradId = (node) => {
+  const getGradId = (node: LaidOutSegmentNode) => {
     if (activeNode === node.id) return 'seg-grad-active';
     if (contributingNodes.includes(node.id)) return 'seg-grad-contributing';
     if (propagatingNodes.includes(node.id)) return 'seg-grad-propagating';
@@ -161,7 +187,7 @@ const SegmentTreeVisualizer = React.memo(() => {
     return 'seg-grad-default';
   };
 
-  const getStrokeColor = (node) => {
+  const getStrokeColor = (node: LaidOutSegmentNode) => {
     if (activeNode === node.id) return 'var(--viz-node-active-soft)'; // active yellow
     if (contributingNodes.includes(node.id)) return 'var(--viz-node-found-soft)'; // green
     if (propagatingNodes.includes(node.id)) return 'var(--viz-node-default-soft)'; // light blue
@@ -171,7 +197,7 @@ const SegmentTreeVisualizer = React.memo(() => {
 
   /* ---------- Log Styling ---------- */
 
-  const logColor = (type) => {
+  const logColor = (type: TreeLogEntry['type']) => {
     switch (type) {
       case 'start': return 'text-blue-600 dark:text-blue-300';
       case 'compare': return 'text-amber-800 dark:text-amber-300';
@@ -183,7 +209,7 @@ const SegmentTreeVisualizer = React.memo(() => {
     }
   };
 
-  const logIcon = (type) => {
+  const logIcon = (type: TreeLogEntry['type']) => {
     switch (type) {
       case 'start': return '▶';
       case 'compare': return '⇄';

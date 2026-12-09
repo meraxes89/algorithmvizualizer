@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, type KeyboardEvent } from 'react';
 import { Plus, Trash2, Shuffle, RotateCcw, Settings, MessageSquare, ArrowUpToLine, ArrowDownToLine } from 'lucide-react';
 import { SPEED_PRESETS } from '../utils/animationHelpers';
 import {
@@ -8,6 +8,30 @@ import {
 import { heapDelete, heapInsert } from '../algorithms/trees/heap/heap-operations';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { HeapGenerator, HeapStep, TreeLogEntry } from '../core/steps';
+
+/**
+ * The heap tree in laid-out form, as held in component state.
+ * `layoutHeapTree` assigns `x`/`y` to every node it returns, so laid-out
+ * nodes carry coordinates as required numbers.
+ */
+type HeapLayoutNode = ReturnType<typeof layoutHeapTree>['nodes'][number] & {
+  x: number;
+  y: number;
+};
+type HeapLayout = {
+  nodes: HeapLayoutNode[];
+  edges: { from: HeapLayoutNode; to: HeapLayoutNode }[];
+};
+
+/** Highlight state of a heap node in the array / tree views. */
+type HeapNodeState = 'swapping' | 'comparing' | 'active' | 'default';
+
+/**
+ * A log line kind as rendered by the log panel: the heap steps'
+ * `TreeLogEntry` kinds plus the `delete` styling the panel already had.
+ */
+type HeapLogType = TreeLogEntry['type'] | 'delete';
 
 /* ------------------------------------------------------------------ */
 /*  HeapVisualizer – interactive Max/Min Heap playground              */
@@ -15,13 +39,13 @@ import { collectSteps } from '../core/playback';
 
 const HeapVisualizer = React.memo(() => {
   // State
-  const [heapArray, setHeapArray] = useState([]);
-  const [treeData, setTreeData] = useState({ nodes: [], edges: [] });
+  const [heapArray, setHeapArray] = useState<number[]>([]);
+  const [treeData, setTreeData] = useState<HeapLayout>({ nodes: [], edges: [] });
   const [isMaxHeap, setIsMaxHeap] = useState(true);
 
   // Animation state
   // The trace of the operation being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<HeapStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.MEDIUM,
@@ -38,17 +62,17 @@ const HeapVisualizer = React.memo(() => {
 
   // UI state
   const [inputValue, setInputValue] = useState('');
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
   const [showSettings, setShowSettings] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
 
 
-  const logEndRef = useRef(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
 
   // Update layout when array changes
-  const refreshLayout = useCallback((arr) => {
+  const refreshLayout = useCallback((arr: number[]) => {
     setHeapArray(arr);
-    setTreeData(layoutHeapTree(arr));
+    setTreeData(layoutHeapTree(arr) as HeapLayout);
   }, []);
 
   // Init
@@ -81,7 +105,7 @@ const HeapVisualizer = React.memo(() => {
 
   /* ---------- operations ---------- */
 
-  const handleRandomHeap = (maxHeapFlag = isMaxHeap) => {
+  const handleRandomHeap = (maxHeapFlag: boolean = isMaxHeap) => {
     if (isRunning) return;
     clearAnimation();
     const arr = generateRandomHeap(10, maxHeapFlag);
@@ -105,7 +129,7 @@ const HeapVisualizer = React.memo(() => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    const steps = collectSteps(heapInsert(heapArray, val, isMaxHeap));
+    const steps = collectSteps(heapInsert(heapArray, val, isMaxHeap) as unknown as HeapGenerator);
     const newArray = steps[steps.length - 1]?.view.values ?? heapArray;
 
     setHeapArray([...newArray]);
@@ -117,7 +141,7 @@ const HeapVisualizer = React.memo(() => {
   const handleDelete = () => {
     if (isRunning || heapArray.length === 0) return;
 
-    const steps = collectSteps(heapDelete(heapArray, isMaxHeap));
+    const steps = collectSteps(heapDelete(heapArray, isMaxHeap) as unknown as HeapGenerator);
     const newArray = steps[steps.length - 1]?.view.values ?? heapArray;
 
     setHeapArray([...newArray]);
@@ -125,20 +149,20 @@ const HeapVisualizer = React.memo(() => {
     setTrace(steps);
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isRunning) handleInsert();
   };
 
   /* ---------- Node / Array Box Styling ---------- */
 
-  const getNodeState = (idx) => {
+  const getNodeState = (idx: number): HeapNodeState => {
     if (swappingNodes.includes(idx)) return 'swapping';
     if (comparingNodes.includes(idx)) return 'comparing';
     if (activeNode === idx) return 'active';
     return 'default';
   };
 
-  const getColors = (state) => {
+  const getColors = (state: HeapNodeState) => {
     switch (state) {
       case 'swapping': return { fill: 'url(#heap-grad-swapping)', stroke: 'var(--viz-node-delete-from)', text: 'var(--viz-node-text)' }; // red
       case 'comparing': return { fill: 'url(#heap-grad-comparing)', stroke: 'var(--viz-compare)', text: 'var(--viz-node-text)' }; // yellow
@@ -149,7 +173,7 @@ const HeapVisualizer = React.memo(() => {
 
   /* ---------- Log Styling ---------- */
 
-  const logColor = (type) => {
+  const logColor = (type: HeapLogType) => {
     switch (type) {
       case 'start': return 'text-blue-600 dark:text-blue-300';
       case 'compare': return 'text-amber-800 dark:text-amber-300';
@@ -162,7 +186,7 @@ const HeapVisualizer = React.memo(() => {
     }
   };
 
-  const logIcon = (type) => {
+  const logIcon = (type: HeapLogType) => {
     switch (type) {
       case 'start': return '▶';
       case 'compare': return '⇄';

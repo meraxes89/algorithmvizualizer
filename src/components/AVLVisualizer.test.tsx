@@ -11,7 +11,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType }>;
 
 const renderVisualizer = async () => {
-  const AVLVisualizer = (await loadVisualizer('./AVLVisualizer.jsx')).default;
+  const AVLVisualizer = (await loadVisualizer('./AVLVisualizer')).default;
 
   return render(<AVLVisualizer />);
 };

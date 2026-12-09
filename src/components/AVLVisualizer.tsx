@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Plus, Trash2, Search, Shuffle, RotateCcw, Settings, BarChart3, MessageSquare } from 'lucide-react';
 import { SPEED_PRESETS } from '../utils/animationHelpers';
 import { generateRandomAVL, getTreeStats } from '../algorithms/trees/avl/avl';
@@ -8,6 +8,55 @@ import { layoutTree } from '../algorithms/trees/layout';
 import { snapshotTree, treeFromSnapshot } from '../algorithms/trees/tree';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { TreeGenerator, TreeLogEntry, TreeNodeState, TreeStep } from '../core/steps';
+import type { TreeNode } from '../algorithms/trees/tree';
+
+/** A laid-out AVL node: a `TreeNode` with the coordinates `layoutTree` assigns. */
+type LaidOutTreeNode = TreeNode & {
+  x: number;
+  y: number;
+  left: LaidOutTreeNode | null;
+  right: LaidOutTreeNode | null;
+};
+
+/** An edge of a laid-out tree, between two laid-out nodes. */
+type LaidOutTreeEdge = {
+  from: LaidOutTreeNode;
+  to: LaidOutTreeNode;
+};
+
+/** The laid-out tree in the form this visualizer draws. */
+type LaidOutTree = {
+  nodes: LaidOutTreeNode[];
+  edges: LaidOutTreeEdge[];
+};
+
+/** The tree statistics shown in the stats bar. */
+type AVLTreeStats = {
+  height: number;
+  nodeCount: number;
+  min: number | string;
+  max: number | string;
+  /** Returned by `getTreeStats` but not rendered here; absent on reset. */
+  balance?: number;
+};
+
+/**
+ * A node id taken from a step view's state table.
+ *
+ * `Object.entries` yields string keys, while laid-out node ids are
+ * numbers; the union keeps the existing comparisons compiling without
+ * changing what they compare at runtime.
+ */
+type StateNodeId = string | number | null;
+
+/**
+ * The kind of a log line, as coloured and iconed below.
+ *
+ * `delete` is not produced by the typed tree log entries, but the
+ * helpers below handle it and that case is preserved as-is.
+ */
+type LogKind = TreeLogEntry['type'] | 'delete';
 
 /* ------------------------------------------------------------------ */
 /*  AVLVisualizer – fully interactive AVL tree playground             */
@@ -15,12 +64,12 @@ import { collectSteps } from '../core/playback';
 
 const AVLVisualizer = React.memo(() => {
   // Tree state
-  const [avlRoot, setAvlRoot] = useState(null);
-  const [stats, setStats] = useState({ height: 0, nodeCount: 0, min: '-', max: '-' });
+  const [avlRoot, setAvlRoot] = useState<TreeNode | null>(null);
+  const [stats, setStats] = useState<AVLTreeStats>({ height: 0, nodeCount: 0, min: '-', max: '-' });
 
   // Animation state
   // The trace of the operation being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<TreeStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.MEDIUM,
@@ -33,7 +82,7 @@ const AVLVisualizer = React.memo(() => {
   const activeNode = view?.active ?? null;
   const visitedNodes = view?.order ?? [];
   const rotatingNodes = view?.rotating ?? [];
-  const nodeWithState = (state) =>
+  const nodeWithState = (state: TreeNodeState): StateNodeId =>
     Object.entries(view?.states ?? {}).find(([, value]) => value === state)?.[0] ?? null;
   const foundNode = nodeWithState('found');
   const deletingNode = nodeWithState('deleting');
@@ -41,29 +90,29 @@ const AVLVisualizer = React.memo(() => {
 
   // We need a ref for the root so the refreshLayout callback always
   // sees the latest root during recursive animated operations.
-  const rootRef = useRef(null);
+  const rootRef = useRef<TreeNode | null>(null);
 
   // UI state
   const [inputValue, setInputValue] = useState('');
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
   const [showSettings, setShowSettings] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
   const [showStats, setShowStats] = useState(true);
 
 
-  const logEndRef = useRef(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
 
   // Refresh the stats. The layout comes from the current step.
-  const refreshTree = useCallback((root) => {
+  const refreshTree = useCallback((root: TreeNode | null) => {
     setStats(getTreeStats(root));
   }, []);
 
   // The tree on screen is the one the current step carries, so a
   // rotation is visible the moment it happens. With no trace running,
   // the seeded root still shows.
-  const treeData = useMemo(() => {
+  const treeData = useMemo<LaidOutTree>(() => {
     const root = treeFromSnapshot(view?.nodes ?? snapshotTree(avlRoot));
-    return root ? layoutTree(root) : { nodes: [], edges: [] };
+    return root ? (layoutTree(root) as LaidOutTree) : { nodes: [], edges: [] };
   }, [view, avlRoot]);
 
   // Init
@@ -117,7 +166,7 @@ const AVLVisualizer = React.memo(() => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    const steps = collectSteps(avlInsert(avlRoot, val));
+    const steps = collectSteps(avlInsert(avlRoot, val) as unknown as TreeGenerator);
     const newRoot = avlRoot;
 
     setAvlRoot(newRoot);
@@ -131,14 +180,14 @@ const AVLVisualizer = React.memo(() => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    setTrace(collectSteps(avlSearch(avlRoot, val)));
+    setTrace(collectSteps(avlSearch(avlRoot, val) as unknown as TreeGenerator));
   };
 
   const handleDelete = () => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    const steps = collectSteps(avlDelete(avlRoot, val));
+    const steps = collectSteps(avlDelete(avlRoot, val) as unknown as TreeGenerator);
     const newRoot = avlRoot;
 
     setAvlRoot(newRoot);
@@ -148,13 +197,13 @@ const AVLVisualizer = React.memo(() => {
     setInputValue('');
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isRunning) handleInsert();
   };
 
   /* ---------- node colour logic ---------- */
 
-  const getGradId = (id) => {
+  const getGradId = (id: number) => {
     if (rotatingNodes.includes(id)) return 'avl-grad-rotating';
     if (deletingNode === id) return 'avl-grad-deleting';
     if (foundNode === id) return 'avl-grad-found';
@@ -163,7 +212,7 @@ const AVLVisualizer = React.memo(() => {
     return 'avl-grad-default';
   };
 
-  const getStrokeColor = (id) => {
+  const getStrokeColor = (id: number) => {
     if (rotatingNodes.includes(id)) return 'var(--viz-node-active-soft)';
     if (deletingNode === id) return 'var(--viz-node-delete-soft)';
     if (foundNode === id) return 'var(--viz-node-found-soft)';
@@ -174,7 +223,7 @@ const AVLVisualizer = React.memo(() => {
 
   /* ---------- log styling ---------- */
 
-  const logColor = (type) => {
+  const logColor = (type: LogKind) => {
     switch (type) {
       case 'start':    return 'text-blue-600 dark:text-blue-300';
       case 'compare':    return 'text-amber-800 dark:text-amber-300';
@@ -188,7 +237,7 @@ const AVLVisualizer = React.memo(() => {
     }
   };
 
-  const logIcon = (type) => {
+  const logIcon = (type: LogKind) => {
     switch (type) {
       case 'start':    return '▶';
       case 'compare':  return '⇄';
@@ -204,7 +253,7 @@ const AVLVisualizer = React.memo(() => {
 
   /* ---------- helper: balance factor colour ---------- */
 
-  const bfColor = (bf) => {
+  const bfColor = (bf: number) => {
     if (bf === 0) return 'var(--viz-ink-muted)';        // slate-500
     if (bf === 1 || bf === -1) return 'var(--viz-info-text)';  // blue-700/300
     return 'var(--viz-danger-strong)';                       // red-600 – imbalanced

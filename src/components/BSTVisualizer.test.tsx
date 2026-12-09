@@ -11,7 +11,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType }>;
 
 const renderVisualizer = async () => {
-  const BSTVisualizer = (await loadVisualizer('./BSTVisualizer.jsx')).default;
+  const BSTVisualizer = (await loadVisualizer('./BSTVisualizer')).default;
 
   return render(<BSTVisualizer />);
 };

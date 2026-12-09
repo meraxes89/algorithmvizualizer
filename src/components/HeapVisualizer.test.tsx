@@ -11,7 +11,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType }>;
 
 const renderVisualizer = async () => {
-  const HeapVisualizer = (await loadVisualizer('./HeapVisualizer.jsx')).default;
+  const HeapVisualizer = (await loadVisualizer('./HeapVisualizer')).default;
 
   return render(<HeapVisualizer />);
 };

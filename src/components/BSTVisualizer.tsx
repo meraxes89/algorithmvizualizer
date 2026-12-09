@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, type KeyboardEvent } from 'react';
 import { Plus, Trash2, Search, Shuffle, RotateCcw, Settings, BarChart3, MessageSquare } from 'lucide-react';
 import { SPEED_PRESETS } from '../utils/animationHelpers';
 import {
@@ -10,6 +10,28 @@ import { snapshotTree, treeFromSnapshot } from '../algorithms/trees/tree';
 import { layoutTree } from '../algorithms/trees/layout';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { TreeGenerator, TreeLogEntry, TreeStep } from '../core/steps';
+import type { TreeNode } from '../algorithms/trees/tree';
+
+/** Statistics for the info bar, as computed for the current tree. */
+type TreeStats = ReturnType<typeof getTreeStats>;
+
+/**
+ * A node id taken from a step view's state table.
+ *
+ * `Object.entries` yields string keys, while laid-out node ids are
+ * numbers; the union keeps the existing comparisons compiling without
+ * changing what they compare at runtime.
+ */
+type StateNodeId = string | number | null;
+
+/**
+ * The kind of a log line, as coloured and iconed below.
+ *
+ * `delete` is not produced by the typed tree log entries, but the
+ * helpers below handle it and that case is preserved as-is.
+ */
+type LogKind = TreeLogEntry['type'] | 'delete';
 
 /* ------------------------------------------------------------------ */
 /*  BSTVisualizer – fully interactive BST playground                  */
@@ -17,11 +39,11 @@ import { collectSteps } from '../core/playback';
 
 const BSTVisualizer = React.memo(() => {
   // Tree state
-  const [bstRoot, setBstRoot] = useState(null);
-  const [stats, setStats] = useState({ height: 0, nodeCount: 0, min: '-', max: '-' });
+  const [bstRoot, setBstRoot] = useState<TreeNode | null>(null);
+  const [stats, setStats] = useState<TreeStats>({ height: 0, nodeCount: 0, min: '-', max: '-' });
 
   // The trace of the operation being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<TreeStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.MEDIUM,
@@ -33,17 +55,17 @@ const BSTVisualizer = React.memo(() => {
   const view = trace[index]?.view;
   const activeNode = view?.active ?? null;
   const visitedNodes = view?.order ?? [];
-  const deletingNode = useMemo(
+  const deletingNode: StateNodeId = useMemo(
     () =>
       Object.entries(view?.states ?? {}).find(([, state]) => state === 'deleting')?.[0] ?? null,
     [view]
   );
-  const successorNode = useMemo(
+  const successorNode: StateNodeId = useMemo(
     () =>
       Object.entries(view?.states ?? {}).find(([, state]) => state === 'successor')?.[0] ?? null,
     [view]
   );
-  const foundNode = useMemo(
+  const foundNode: StateNodeId = useMemo(
     () =>
       Object.entries(view?.states ?? {}).find(([, state]) => state === 'found')?.[0] ?? null,
     [view]
@@ -66,16 +88,16 @@ const BSTVisualizer = React.memo(() => {
 
   // UI state
   const [inputValue, setInputValue] = useState('');
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
   const [showSettings, setShowSettings] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
   const [showStats, setShowStats] = useState(true);
 
 
-  const logEndRef = useRef(null);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
 
   // Refresh the stats whenever the tree changes.
-  const refreshTree = useCallback((root) => {
+  const refreshTree = useCallback((root: TreeNode | null) => {
     setStats(getTreeStats(root));
   }, []);
 
@@ -125,7 +147,7 @@ const BSTVisualizer = React.memo(() => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    const steps = collectSteps(bstInsert(bstRoot, val));
+    const steps = collectSteps(bstInsert(bstRoot, val) as unknown as TreeGenerator);
     const newRoot = bstRoot;
 
     setBstRoot(newRoot);
@@ -138,14 +160,14 @@ const BSTVisualizer = React.memo(() => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    setTrace(collectSteps(bstSearch(bstRoot, val)));
+    setTrace(collectSteps(bstSearch(bstRoot, val) as unknown as TreeGenerator));
   };
 
   const handleDelete = () => {
     const val = parsedValue();
     if (val === null || isRunning) return;
 
-    const steps = collectSteps(bstDelete(bstRoot, val));
+    const steps = collectSteps(bstDelete(bstRoot, val) as unknown as TreeGenerator);
     const newRoot = bstRoot;
 
     setBstRoot(newRoot);
@@ -154,7 +176,7 @@ const BSTVisualizer = React.memo(() => {
     setInputValue('');
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isRunning) {
       handleInsert();
     }
@@ -162,19 +184,19 @@ const BSTVisualizer = React.memo(() => {
 
   /* ---------- node colour logic ---------- */
 
-  const getGradId = (id) => {
-    if (deletingNode === id) return 'grad-deleting';
-    if (successorNode === id) return 'grad-successor';
-    if (foundNode === id) return 'grad-found';
+  const getGradId = (id: number) => {
+    if ((deletingNode as StateNodeId) === id) return 'grad-deleting';
+    if ((successorNode as StateNodeId) === id) return 'grad-successor';
+    if ((foundNode as StateNodeId) === id) return 'grad-found';
     if (activeNode === id) return 'grad-active';
     if (visitedNodes.includes(id)) return 'grad-visited';
     return 'grad-default';
   };
 
-  const getStrokeColor = (id) => {
-    if (deletingNode === id) return 'var(--viz-node-delete-soft)';
-    if (successorNode === id) return 'var(--viz-node-pivot-soft)';
-    if (foundNode === id) return 'var(--viz-node-found-soft)';
+  const getStrokeColor = (id: number) => {
+    if ((deletingNode as StateNodeId) === id) return 'var(--viz-node-delete-soft)';
+    if ((successorNode as StateNodeId) === id) return 'var(--viz-node-pivot-soft)';
+    if ((foundNode as StateNodeId) === id) return 'var(--viz-node-found-soft)';
     if (activeNode === id) return 'var(--viz-node-active-soft)';
     if (visitedNodes.includes(id)) return 'var(--viz-node-visited-soft)';
     return 'var(--viz-node-default-soft)';
@@ -182,7 +204,7 @@ const BSTVisualizer = React.memo(() => {
 
   /* ---------- log entry styling ---------- */
 
-  const logColor = (type) => {
+  const logColor = (type: LogKind) => {
     switch (type) {
       case 'start': return 'text-blue-600 dark:text-blue-300';
       case 'compare': return 'text-amber-800 dark:text-amber-300';
@@ -195,7 +217,7 @@ const BSTVisualizer = React.memo(() => {
     }
   };
 
-  const logIcon = (type) => {
+  const logIcon = (type: LogKind) => {
     switch (type) {
       case 'start': return '▶';
       case 'compare': return '⇄';
@@ -447,7 +469,7 @@ const BSTVisualizer = React.memo(() => {
               {treeData.nodes.map((node) => {
                 const gradId = getGradId(node.id);
                 const strokeClr = getStrokeColor(node.id);
-                const isHighlighted = activeNode === node.id || foundNode === node.id || deletingNode === node.id || successorNode === node.id;
+                const isHighlighted = activeNode === node.id || (foundNode as StateNodeId) === node.id || (deletingNode as StateNodeId) === node.id || (successorNode as StateNodeId) === node.id;
 
                 return (
                   <g
