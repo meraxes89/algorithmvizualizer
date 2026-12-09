@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Play, Pause, RotateCcw, Swords, Trophy, CheckCircle2, Search as SearchIcon, Network, BarChart2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import SoundControls from '../components/SoundControls';
 import { soundEngine } from '../utils/soundEngine';
 import { triggerVictoryConfetti, getColorsFromTailwind } from '../utils/confettiHelper';
@@ -12,6 +13,71 @@ import { sortingAlgorithms } from '../algorithms/sorting';
 import { searchingAlgorithms } from '../algorithms/searching';
 import { pathfindingAlgorithms } from '../algorithms/pathfinding';
 import { viz } from '../theme/vizTokens';
+import type { CellRef, PathStep, SearchStep, SortStep } from '../core/steps';
+import type { SortingAlgorithm } from '../algorithms/sorting';
+import type { SearchingAlgorithm } from '../algorithms/searching';
+import type { Grid, PathfindingAlgorithm } from '../algorithms/pathfinding';
+
+type RaceCategory = 'sorting' | 'searching' | 'pathfinding';
+
+type RaceStyle = {
+  color: string;
+  complexity: string;
+};
+
+type AnyAlgorithm = SortingAlgorithm | SearchingAlgorithm | PathfindingAlgorithm;
+
+type RaceEntry = AnyAlgorithm & Partial<RaceStyle>;
+
+type RaceCategoryTab = {
+  id: RaceCategory;
+  label: string;
+  icon: LucideIcon;
+};
+
+type RaceHistoryPoint = {
+  time: number;
+  [key: string]: number;
+};
+
+/**
+ * The fields of a step view the arena reads, across all three families.
+ *
+ * A step's view is one family's view at runtime; the arena only ever
+ * reads the fields listed here and treats the rest as absent, so each
+ * one is optional in this superset view.
+ */
+type RaceStepView = {
+  array?: readonly number[];
+  comparing?: readonly number[];
+  swapping?: readonly number[];
+  current?: number;
+  found?: number;
+  visited?: readonly CellRef[];
+  path?: readonly CellRef[];
+};
+
+/** One step of a race, whichever of the three raced families produced it. */
+type RaceStep = SortStep | SearchStep | PathStep;
+
+type RaceGenerator = Generator<RaceStep, void, undefined>;
+
+/** One racer's mutable state, whichever family it belongs to. */
+type Runner = {
+  array?: readonly number[];
+  comparing?: readonly number[];
+  swapped?: readonly number[];
+  comps?: number;
+  swaps?: number;
+  finished: boolean;
+  foundIndex?: number | null;
+  visitedCount?: number;
+  steps?: number;
+  activeNode?: CellRef | null;
+  visitedSet?: Set<string>;
+  pathSet?: Set<string>;
+  generator: RaceGenerator;
+};
 
 const RACE_HISTORY_CAP = 300;
 const GRID_ROWS = 8;
@@ -24,7 +90,7 @@ const GRID_COLS = 12;
  * algorithm itself comes from the family registry, which means the arena
  * races exactly the implementations the pages run.
  */
-const RACE_STYLE = {
+const RACE_STYLE: Record<string, RaceStyle | undefined> = {
   'Bubble Sort': { color: 'from-rose-500 to-pink-600', complexity: 'O(N²)' },
   'Selection Sort': { color: 'from-amber-500 to-emerald-600', complexity: 'O(N²)' },
   'Insertion Sort': { color: 'from-sky-500 to-blue-600', complexity: 'O(N²)' },
@@ -50,7 +116,7 @@ const RACE_STYLE = {
 };
 
 /** Who races in each category. */
-const RACE_LINEUP = {
+const RACE_LINEUP: Record<RaceCategory, readonly string[]> = {
   sorting: ['Quick Sort', 'Merge Sort', 'Heap Sort', 'Bubble Sort'],
   searching: ['Binary Search', 'Linear Search', 'Jump Search'],
   pathfinding: [
@@ -61,17 +127,17 @@ const RACE_LINEUP = {
   ],
 };
 
-const familyOf = (category) => {
+const familyOf = (category: RaceCategory): readonly AnyAlgorithm[] => {
   if (category === 'sorting') return sortingAlgorithms;
   if (category === 'searching') return searchingAlgorithms;
   return pathfindingAlgorithms;
 };
 
 /** The racers of a category, with their arena styling. */
-const raceEntries = (category) =>
+const raceEntries = (category: RaceCategory): [string, RaceEntry][] =>
   familyOf(category)
     .filter((entry) => RACE_LINEUP[category].includes(entry.name))
-    .map((entry) => [entry.id, { ...entry, ...(RACE_STYLE[entry.name] ?? {}) }]);
+    .map((entry): [string, RaceEntry] => [entry.id, { ...entry, ...(RACE_STYLE[entry.name] ?? {}) }]);
 
 /**
  * The grid the pathfinding racers search.
@@ -80,7 +146,7 @@ const raceEntries = (category) =>
  * Dijkstra really is a weighted search here rather than a uniform-cost
  * one in a different costume.
  */
-const buildRaceGrid = (rows, cols) =>
+const buildRaceGrid = (rows: number, cols: number): Grid =>
   Array.from({ length: rows }, (_, row) =>
     Array.from({ length: cols }, (_, col) => ({
       row,
@@ -90,10 +156,10 @@ const buildRaceGrid = (rows, cols) =>
     }))
   );
 
-const RACE_START = { row: 1, col: 1 };
-const RACE_END = { row: GRID_ROWS - 2, col: GRID_COLS - 2 };
+const RACE_START: CellRef = { row: 1, col: 1 };
+const RACE_END: CellRef = { row: GRID_ROWS - 2, col: GRID_COLS - 2 };
 
-const strokeColorFor = (color = '') =>
+const strokeColorFor = (color: string | undefined = '') =>
   color.includes('blue') || color.includes('indigo') ? viz.default :
   color.includes('purple') ? viz.pivot :
   color.includes('emerald') ? viz.sorted :
@@ -107,27 +173,27 @@ const strokeColorFor = (color = '') =>
  * The arena counts its own operations, because the count is what the
  * race is measured in and it is not part of the step contract.
  */
-const applyRaceStep = (runner, step) => {
+const applyRaceStep = (runner: Runner, step: RaceStep | void): Partial<Runner> => {
   if (!step) return {};
 
-  const view = step.view ?? {};
+  const view: RaceStepView = step.view;
 
   if (step.family === 'sorting') {
     return {
       array: view.array ?? runner.array,
       comparing: view.comparing ?? [],
       swapped: view.swapping ?? [],
-      comps: runner.comps + (step.t === 'compare' ? 1 : 0),
-      swaps: runner.swaps + (step.t === 'swap' ? 1 : 0),
+      comps: (runner.comps ?? 0) + (step.t === 'compare' ? 1 : 0),
+      swaps: (runner.swaps ?? 0) + (step.t === 'swap' ? 1 : 0),
     };
   }
 
   if (step.family === 'searching') {
     return {
       array: view.array ?? runner.array,
-      comparing: view.current >= 0 ? [view.current] : [],
-      foundIndex: view.found >= 0 ? view.found : null,
-      comps: runner.comps + (step.t === 'probe' ? 1 : 0),
+      comparing: view.current !== undefined && view.current >= 0 ? [view.current] : [],
+      foundIndex: view.found !== undefined && view.found >= 0 ? view.found : null,
+      comps: (runner.comps ?? 0) + (step.t === 'probe' ? 1 : 0),
     };
   }
 
@@ -144,27 +210,27 @@ const applyRaceStep = (runner, step) => {
 };
 
 const ArenaPage = () => {
-  const [activeCategory, setActiveCategory] = useState('sorting'); // 'sorting' | 'searching' | 'pathfinding'
+  const [activeCategory, setActiveCategory] = useState<RaceCategory>('sorting'); // 'sorting' | 'searching' | 'pathfinding'
   const [arraySize, setArraySize] = useState(30);
   const [speed, setSpeed] = useState(40);
   const [isRunning, setIsRunning] = useState(false);
-  const [winner, setWinner] = useState(null);
-  const [raceHistory, setRaceHistory] = useState([]);
+  const [winner, setWinner] = useState<string | null>(null);
+  const [raceHistory, setRaceHistory] = useState<RaceHistoryPoint[]>([]);
   const [commentary, setCommentary] = useState("Waiting for the race to begin...");
 
-  const runnersRef = useRef({});
-  const [runners, setRunners] = useState({});
-  const winnerRef = useRef(null);
+  const runnersRef = useRef<Record<string, Runner>>({});
+  const [runners, setRunners] = useState<Record<string, Runner>>({});
+  const winnerRef = useRef<string | null>(null);
   const [searchTarget, setSearchTarget] = useState(45);
 
-  const initCategory = (cat = activeCategory) => {
+  const initCategory = (cat: RaceCategory = activeCategory) => {
     setIsRunning(false);
     setWinner(null);
     winnerRef.current = null;
     setRaceHistory([]);
     setCommentary(`Welcome to the ${cat} arena! Select your settings and start the race.`);
 
-    let initial = {};
+    const initial: Record<string, Runner> = {};
 
     const entries = raceEntries(cat);
 
@@ -178,7 +244,7 @@ const ArenaPage = () => {
           comps: 0,
           swaps: 0,
           finished: false,
-          generator: entry.generator(arr)
+          generator: (entry as SortingAlgorithm).generator(arr)
         };
       });
     } else if (cat === 'searching') {
@@ -193,7 +259,7 @@ const ArenaPage = () => {
           comps: 0,
           finished: false,
           foundIndex: null,
-          generator: entry.generator(arr, target)
+          generator: (entry as SearchingAlgorithm).generator(arr, target)
         };
       });
     } else if (cat === 'pathfinding') {
@@ -205,7 +271,7 @@ const ArenaPage = () => {
           activeNode: null,
           steps: 0,
           finished: false,
-          generator: entry.generator(grid, RACE_START, RACE_END)
+          generator: (entry as PathfindingAlgorithm).generator(grid, RACE_START, RACE_END)
         };
       });
     }
@@ -219,12 +285,12 @@ const ArenaPage = () => {
   }, [activeCategory, arraySize]);
 
   useEffect(() => {
-    let intervalId = null;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
     if (isRunning) {
       intervalId = setInterval(() => {
         const current = runnersRef.current;
         let activeCount = 0;
-        let newlyFinished = [];
+        const newlyFinished: string[] = [];
 
         Object.keys(current).forEach(key => {
           const runner = current[key];
@@ -248,7 +314,7 @@ const ArenaPage = () => {
               ...applyRaceStep(runner, step)
             };
 
-            const view = step.view ?? {};
+            const view: RaceStepView = step?.view ?? {};
             const val1 = view.array
               ? view.array[(view.comparing?.[0] ?? view.current) || 0]
               : (runner.visitedCount || runner.comps || 50);
@@ -265,7 +331,7 @@ const ArenaPage = () => {
         });
 
         setRaceHistory(history => {
-          const newPoint = { time: history.length };
+          const newPoint: RaceHistoryPoint = { time: history.length };
           Object.keys(current).forEach(key => {
             newPoint[key] = current[key].comps || current[key].steps || 0;
           });
@@ -294,11 +360,11 @@ const ArenaPage = () => {
 
         if (newlyFinished.length > 0 && !winnerRef.current) {
           winnerRef.current = newlyFinished[0];
-          const champ = getActiveDict()[winnerRef.current];
+          const champ = getActiveDict()[winnerRef.current ?? ''];
           triggerVictoryConfetti(getColorsFromTailwind(champ?.color));
           setCommentary(`🎉 ${champ?.name} wins the race! What an incredible performance!`);
           toast.success(`${champ?.name} wins the race!`);
-          setWinner(champ?.name);
+          setWinner(champ?.name ?? null);
         }
 
         if (activeCount === 0) {
@@ -308,7 +374,7 @@ const ArenaPage = () => {
         setRunners({ ...current });
       }, Math.max(33, 100 - speed));
     }
-    return () => clearInterval(intervalId);
+    return () => clearInterval(intervalId ?? undefined);
   }, [isRunning, speed]);
 
   const toggleRun = () => {
@@ -319,8 +385,8 @@ const ArenaPage = () => {
   };
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
       if (e.code === 'Space') {
         e.preventDefault();
         toggleRun();
@@ -338,9 +404,9 @@ const ArenaPage = () => {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  const getActiveDict = () => Object.fromEntries(raceEntries(activeCategory));
+  const getActiveDict = (): Record<string, RaceEntry> => Object.fromEntries(raceEntries(activeCategory));
 
-  const CATEGORY_TABS = [
+  const CATEGORY_TABS: RaceCategoryTab[] = [
     { id: 'sorting', label: 'Sorting Race', icon: BarChart2 },
     { id: 'searching', label: 'Search Race', icon: SearchIcon },
     { id: 'pathfinding', label: 'Pathfinding Race', icon: Network },
@@ -438,7 +504,7 @@ const ArenaPage = () => {
         <AnimatePresence>
           <motion.div layout className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {Object.keys(getActiveDict()).map((key, index) => {
-              const runner = runners[key] || {};
+              const runner: Partial<Runner> = runners[key] || {};
               const algInfo = getActiveDict()[key];
               const maxVal = Math.max(...(runner.array?.length ? runner.array : [0]), 100);
 

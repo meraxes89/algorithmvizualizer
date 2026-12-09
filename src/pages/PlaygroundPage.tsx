@@ -1,18 +1,25 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, RotateCcw, Trash2, Code2, Terminal, Keyboard, Cpu, Settings, X, FileCode, Folder, ChevronRight, ChevronDown, FolderPlus, FilePlus, ChevronsLeft } from 'lucide-react';
 import Editor from '@monaco-editor/react';
+import type { OnMount } from '@monaco-editor/react';
 import PageShell from '../components/ui/PageShell';
 import { useTheme } from '../context/ThemeContext';
 import { LANGUAGES, WANDBOX_COMPILERS } from '../editor/languages';
+import type { LanguageKey } from '../editor/languages';
 import { runJSInBrowser, runPythonInBrowser, runOnWandbox, runOnCodeX, runOnPiston } from '../editor/executors';
+import type { ExecutorContext, PlaygroundFileEntry, PlaygroundFileSystemEntry, PyodideInstance, RunStats } from '../editor/executors';
 import { registerCompletions } from '../editor/completions';
+import type { MonacoLike } from '../editor/completions';
+
+type ExecutionEngine = 'wandbox' | 'codex' | 'piston';
+type JsExecutionMode = 'browser' | 'server';
 
 const PlaygroundPage = () => {
   const { isDark } = useTheme();
-  const [selectedLang, setSelectedLang] = useState('cpp');
+  const [selectedLang, setSelectedLang] = useState<LanguageKey>('cpp');
   
   // Virtual File System State
-  const [fileSystem, setFileSystem] = useState([
+  const [fileSystem, setFileSystem] = useState<PlaygroundFileSystemEntry[]>([
     { path: LANGUAGES.cpp.fileName, content: LANGUAGES.cpp.template, type: 'file' }
   ]);
   const [activeFilePath, setActiveFilePath] = useState(LANGUAGES.cpp.fileName);
@@ -22,12 +29,12 @@ const PlaygroundPage = () => {
   const [output, setOutput] = useState('');
   const [error, setError] = useState('');
   const [isRunning, setIsRunning] = useState(false);
-  const [runStats, setRunStats] = useState(null);
+  const [runStats, setRunStats] = useState<RunStats | null>(null);
 
   // Settings State
   const [showSettings, setShowSettings] = useState(false);
-  const [executionEngine, setExecutionEngine] = useState(() => {
-    return localStorage.getItem('playground-engine') || 'wandbox'; // 'wandbox' | 'codex' | 'piston'
+  const [executionEngine, setExecutionEngine] = useState<ExecutionEngine>(() => {
+    return (localStorage.getItem('playground-engine') || 'wandbox') as ExecutionEngine; // 'wandbox' | 'codex' | 'piston'
   });
   const [pistonEndpoint, setPistonEndpoint] = useState(() => {
     return localStorage.getItem('playground-piston-endpoint') || 'http://localhost:2000/api/v2/execute';
@@ -35,25 +42,25 @@ const PlaygroundPage = () => {
   const [pistonToken, setPistonToken] = useState(() => {
     return localStorage.getItem('playground-piston-token') || '';
   });
-  const [jsExecutionMode, setJsExecutionMode] = useState(() => {
-    return localStorage.getItem('playground-js-mode') || 'browser'; // 'browser' (default) or 'server'
+  const [jsExecutionMode, setJsExecutionMode] = useState<JsExecutionMode>(() => {
+    return (localStorage.getItem('playground-js-mode') || 'browser') as JsExecutionMode; // 'browser' (default) or 'server'
   });
 
   // Pyodide runtime cache (loaded once, reused)
-  const pyodideRef = useRef(null);
+  const pyodideRef = useRef<PyodideInstance | null>(null);
   const [, setIsPyodideLoading] = useState(false);
 
   // Monaco editor instance ref (for live option updates without remount)
-  const editorRef = useRef(null);
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
   // VFS Helpers
-  const activeCode = fileSystem.find(f => f.path === activeFilePath)?.content || '';
+  const activeCode = fileSystem.find((f): f is PlaygroundFileEntry => f.type === 'file' && f.path === activeFilePath)?.content || '';
   
-  const setCode = (newContent) => {
-    setFileSystem(prev => prev.map(f => f.path === activeFilePath ? { ...f, content: newContent } : f));
+  const setCode = (newContent: string) => {
+    setFileSystem(prev => prev.map(f => f.path === activeFilePath && f.type === 'file' ? { ...f, content: newContent } : f));
   };
 
-  const createItem = (type) => {
+  const createItem = (type: 'file' | 'folder') => {
     const name = window.prompt(`Enter ${type} name (e.g., utils or utils/math.cpp):`);
     if (!name) return;
     
@@ -71,7 +78,7 @@ const PlaygroundPage = () => {
     }
   };
 
-  const deleteItem = (path) => {
+  const deleteItem = (path: string) => {
     if (path === LANGUAGES[selectedLang].fileName) {
       alert('Cannot delete the main entry file.');
       return;
@@ -85,7 +92,7 @@ const PlaygroundPage = () => {
   };
 
   // Sync templates on language change
-  const handleLanguageChange = (langKey) => {
+  const handleLanguageChange = (langKey: LanguageKey) => {
     if (window.confirm(`Switching to ${LANGUAGES[langKey].name} will reset the workspace. Continue?`)) {
       setSelectedLang(langKey);
       setFileSystem([
@@ -140,16 +147,14 @@ const PlaygroundPage = () => {
     setError('');
     setRunStats(null);
 
-    const ctx = {
+    const ctx: ExecutorContext = {
       code: activeCode,
       langKey: selectedLang,
       fileSystem,
       activeFilePath,
       stdin: customInput,
-      executionEngine,
       pistonEndpoint,
       pistonToken,
-      jsExecutionMode,
       pyodideRef,
       setIsPyodideLoading,
       setOutput,
@@ -187,7 +192,7 @@ const PlaygroundPage = () => {
 
   // Ctrl+Enter keyboard shortcut to run the program
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         if (!isRunning) handleRun();
@@ -224,10 +229,10 @@ const PlaygroundPage = () => {
         <div className="relative">
           <select aria-label="Language"
             value={selectedLang}
-            onChange={(e) => handleLanguageChange(e.target.value)}
+            onChange={(e) => handleLanguageChange(e.target.value as LanguageKey)}
             className="cursor-pointer appearance-none rounded-xl border border-line-subtle bg-paper-1/60 py-2 pl-3 pr-9 text-xs font-semibold text-ink-2 outline-none transition-colors hover:border-line-strong focus:border-accent"
           >
-            {Object.keys(LANGUAGES).map((key) => (
+            {(Object.keys(LANGUAGES) as LanguageKey[]).map((key) => (
               <option key={key} value={key}>
                 {LANGUAGES[key].name} {WANDBOX_COMPILERS[key] ? `(${WANDBOX_COMPILERS[key]})` : ''}
               </option>
@@ -362,7 +367,11 @@ const PlaygroundPage = () => {
                     () => { if (!isRunning) handleRun(); }
                   );
 
-                  registerCompletions(monaco);
+                  // Real Monaco `CompletionItem`s require a `range` that the
+                  // local `MonacoLike` provider deliberately omits, so the real
+                  // `monaco` is not structurally a `MonacoLike`; this erased
+                  // cast passes the identical runtime object.
+                  registerCompletions(monaco as unknown as MonacoLike);
                 }}
                 options={{
                   fontSize: 14,

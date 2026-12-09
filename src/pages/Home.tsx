@@ -1,14 +1,15 @@
 
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Swords, Network, Search, BarChart3, PlayCircle, Code2, Cpu, GitBranch } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import GitLabIcon from '../components/GitLabIcon';
 import Logo from '../components/Logo';
 import LiveSortCanvas from '../components/home/LiveSortCanvas';
 import MicroViz from '../components/home/MicroViz';
 import SpotlightCard from '../components/home/SpotlightCard';
-
-const EASE = [0.22, 1, 0.36, 1];
+import { EASE } from '../lib/motion';
 
 const HEADLINE = [
   { text: 'Watch', italic: false },
@@ -22,7 +23,20 @@ const TICKER_ITEMS = [
   'Floyd–Warshall', 'Kadane', 'Longest Common Subsequence', 'Heap Sort',
 ];
 
-const LAB_CARDS = [
+type MicroVizVariant = NonNullable<ComponentProps<typeof MicroViz>['variant']>;
+
+type LabCard = {
+  to: string;
+  icon: LucideIcon;
+  tag: string;
+  title: string;
+  desc: string;
+  complexity: string;
+  viz: MicroVizVariant;
+  wide?: boolean;
+};
+
+const LAB_CARDS: LabCard[] = [
   {
     to: '/sorting',
     icon: BarChart3,
@@ -62,7 +76,13 @@ const LAB_CARDS = [
   },
 ];
 
-const FEATURES = [
+type Feature = {
+  icon: LucideIcon;
+  title: string;
+  desc: string;
+};
+
+const FEATURES: Feature[] = [
   {
     icon: PlayCircle,
     title: 'Frame-perfect control',
@@ -85,9 +105,9 @@ const FEATURES = [
   },
 ];
 
-const reveal = {
+const reveal: Variants = {
   hidden: { y: '110%' },
-  visible: (i) => ({
+  visible: (i: number) => ({
     y: '0%',
     transition: { duration: 0.9, ease: EASE, delay: 0.15 + i * 0.12 },
   }),
