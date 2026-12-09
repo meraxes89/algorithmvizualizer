@@ -9,19 +9,27 @@ import {
 } from '../algorithms/recursion/gridEngine';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { BoardStep } from '@core/steps';
 import { recursionAlgorithmsData } from '../data/recursionAlgorithms';
+import type { RecursionAlgorithmEntry } from '../data/recursionAlgorithms';
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 
-const GridBacktrackingVisualizer = React.memo(({ algorithmId }) => {
+type GridBacktrackingVisualizerProps = {
+  algorithmId: string;
+};
+
+type RecursionMeta = Partial<RecursionAlgorithmEntry>;
+
+const GridBacktrackingVisualizer = React.memo(({ algorithmId }: GridBacktrackingVisualizerProps) => {
   // Config state
   const [inputValue, setInputValue] = useState('');
   
   // Simulation State
-  const [trace, setTrace] = useState([]);
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [trace, setTrace] = useState<BoardStep[]>([]);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
 
   const {
     index: currentStepIndex,
@@ -43,7 +51,7 @@ const GridBacktrackingVisualizer = React.memo(({ algorithmId }) => {
   const currentStep = currentStepIndex >= 0 && currentStepIndex < trace.length ? trace[currentStepIndex] : null;
 
   // Refs for auto-scroll and animation
-  const timerRef = useRef(null);
+  const timerRef = useRef<number | null>(null);
 
   // Default initial boards
   const defaultSudoku = [
@@ -79,7 +87,7 @@ const GridBacktrackingVisualizer = React.memo(({ algorithmId }) => {
 
   // Clean up timer on unmount
   useEffect(() => {
-    return () => clearInterval(timerRef.current);
+    return () => clearInterval(timerRef.current as number | undefined);
   }, []);
 
   // Playback Loop
@@ -87,7 +95,7 @@ const GridBacktrackingVisualizer = React.memo(({ algorithmId }) => {
 
   const handleRun = () => {
     handleReset();
-    let newTrace = [];
+    let newTrace: BoardStep[] = [];
     
     try {
       if (algorithmId === 'nQueens') {
@@ -130,7 +138,7 @@ const GridBacktrackingVisualizer = React.memo(({ algorithmId }) => {
 
   /* ---------- Rendering Helpers ---------- */
 
-  const meta = recursionAlgorithmsData[algorithmId] || {};
+  const meta: RecursionMeta = (recursionAlgorithmsData as Record<string, RecursionMeta | undefined>)[algorithmId] || {};
 
   const renderGrid = () => {
     if (!currentStep || !currentStep.view) return null;

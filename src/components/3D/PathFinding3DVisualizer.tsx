@@ -5,15 +5,68 @@ import { useTheme } from '../../context/ThemeContext';
 import { useVizColors } from '../../hooks/useVizColors';
 import { disposeScene } from '../../utils/threeDisposal';
 import { createVisibilityRenderLoop } from '../../utils/renderLoop';
+import type { CellRef } from '../../core/steps';
 
-const PathFinding3DVisualizer = ({ grid = [] }) => {
+/**
+ * The fields of a grid cell this view reads. The parent passes its
+ * `VisualGridCell` cells, which carry these plus `distance`; the start
+ * and end positions are passed too but read from the cells themselves.
+ */
+export type PathFinding3DCell = {
+  row: number;
+  col: number;
+  isStart: boolean;
+  isEnd: boolean;
+  isWall: boolean;
+  isVisited: boolean;
+  isPath: boolean;
+  previousNode: PathFinding3DCell | null;
+};
+
+export type PathFinding3DVisualizerProps = {
+  grid?: PathFinding3DCell[][];
+  startPos?: CellRef;
+  endPos?: CellRef;
+};
+
+type PathFinding3DFpvState = {
+  headPos: THREE.Vector3;
+  forwardPos: THREE.Vector3;
+  isPathAnimating: boolean;
+  activePathNodes: PathFinding3DCell[];
+  targetProgress: number;
+  smoothProgress: number;
+  isFullyDrawn: boolean;
+  startX: number;
+  startZ: number;
+  tileSize: number;
+  pathCurve?: THREE.CatmullRomCurve3;
+};
+
+type PathFinding3DInstancedMesh = THREE.InstancedMesh<
+  THREE.BoxGeometry,
+  THREE.MeshStandardMaterial
+>;
+
+// The four instanced meshes are created and assigned together in the
+// scene effect, so the ref is either all-null or fully populated.
+type PathFinding3DMeshesState =
+  | { wall: null; visited: null; path: null; ground: null }
+  | {
+      wall: PathFinding3DInstancedMesh;
+      visited: PathFinding3DInstancedMesh;
+      path: PathFinding3DInstancedMesh;
+      ground: PathFinding3DInstancedMesh;
+    };
+
+const PathFinding3DVisualizer = ({ grid = [] }: PathFinding3DVisualizerProps) => {
   const { isDark } = useTheme();
   const colors = useVizColors();
   const [isFPV, setIsFPV] = useState(true);
-  const mountRef = useRef(null);
-  const sceneRef = useRef(null);
-  const cameraRef = useRef(null);
-  const rendererRef = useRef(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const handleZoomIn = () => {
     if (cameraRef.current) {
@@ -33,9 +86,9 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
       cameraRef.current.lookAt(0, 0, 0);
     }
   };
-  const lookTargetRef = useRef(new THREE.Vector3());
+  const lookTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
 
-  const fpvStateRef = useRef({
+  const fpvStateRef = useRef<PathFinding3DFpvState>({
     headPos: new THREE.Vector3(),
     forwardPos: new THREE.Vector3(),
     isPathAnimating: false,
@@ -50,7 +103,7 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
   const wasPathFoundRef = useRef(false);
 
   // Persistent Mesh Refs
-  const meshesRef = useRef({
+  const meshesRef = useRef<PathFinding3DMeshesState>({
     wall: null,
     visited: null,
     path: null,
@@ -66,10 +119,10 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
     const startX = -((numCols * tileSize) / 2) + tileSize / 2;
     const startZ = -((numRows * tileSize) / 2) + tileSize / 2;
 
-    let startNode = null;
-    let endNode = null;
-    const visitedNodes = [];
-    const pathNodesRaw = [];
+    let startNode: PathFinding3DCell | null = null;
+    let endNode: PathFinding3DCell | null = null;
+    const visitedNodes: PathFinding3DCell[] = [];
+    const pathNodesRaw: PathFinding3DCell[] = [];
 
     for (let r = 0; r < numRows; r++) {
       for (let c = 0; c < numCols; c++) {
@@ -85,9 +138,9 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
 
     // Path Found Phase: Synchronize helicopter flight perfectly with the yellow path drawing
     if (endNode && pathNodesRaw.length > 0) {
-      const orderedPath = [];
-      let curr = endNode;
-      const visitedSet = new Set();
+      const orderedPath: PathFinding3DCell[] = [];
+      let curr: PathFinding3DCell | null = endNode;
+      const visitedSet = new Set<PathFinding3DCell>();
       
       while (curr && !visitedSet.has(curr)) {
         visitedSet.add(curr);
@@ -186,9 +239,9 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
 
     const lowTier =
       (navigator.hardwareConcurrency || 4) <= 4 ||
-      (navigator.deviceMemory || 8) <= 4 ||
+      ((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8) <= 4 ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
+      /(^|-)2g$/.test((navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType || '');
     renderer.shadowMap.enabled = !lowTier;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -309,7 +362,7 @@ const PathFinding3DVisualizer = ({ grid = [] }) => {
 
           const isFinished = fpv.isFullyDrawn && fpv.smoothProgress >= maxIdx - 0.5;
 
-          let headX, headZ, forwardX, forwardZ;
+          let headX: number, headZ: number, forwardX: number, forwardZ: number;
 
           if (fpv.pathCurve) {
             // Spline path: Perfectly smooth curves through corners!

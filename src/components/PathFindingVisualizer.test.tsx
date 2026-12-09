@@ -34,7 +34,7 @@ const loadVisualizer = (
   import(specifier) as Promise<{ default: ComponentType<PathFindingVisualizerProps> }>;
 
 const renderVisualizer = async () => {
-  const PathFindingVisualizer = (await loadVisualizer('./PathFindingVisualizer.jsx')).default;
+  const PathFindingVisualizer = (await loadVisualizer('./PathFindingVisualizer')).default;
 
   return render(
     <PathFindingVisualizer

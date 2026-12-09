@@ -1,29 +1,42 @@
-import React, { useState, useEffect, useMemo, useCallback, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, type ComponentType } from 'react';
 import { Play, RotateCcw, Eraser, Box, Sparkles, Activity, ZoomIn, ZoomOut } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
-import { createInitialGrid, SPEED_PRESETS } from '../utils/animationHelpers';
+import { createInitialGrid, SPEED_PRESETS, type GridCell } from '../utils/animationHelpers';
 import { generateComplexMaze } from '../algorithms/pathfinding/mazeGenerator';
-const PathFinding3DVisualizer = lazy(() => import('./3D/PathFinding3DVisualizer'));
+// Still a legacy `.jsx` module; cast the loaded component to the props
+// this file passes, as the cast is erased at runtime.
+const PathFinding3DVisualizer = lazy(
+  () =>
+    import('./3D/PathFinding3DVisualizer') as Promise<{
+      default: ComponentType<PathFinding3DVisualizerProps>;
+    }>
+);
 import SoundControls from './SoundControls';
 import OdometerCounter from './OdometerCounter';
 import GridCanvas from './pathfinding/GridCanvas';
 import StepControls from './educational/StepControls';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
-import { pathfindingAlgorithmByKey } from '../algorithms/pathfinding';
-import { cellKey } from '../algorithms/pathfinding/grid';
+import type { CellRef } from '@core/steps';
+import { pathfindingAlgorithmByKey, type PathfindingAlgorithm } from '../algorithms/pathfinding';
+import { cellKey, type Grid } from '../algorithms/pathfinding/grid';
 
 // ─── Synchronous algorithm runners (no delays) ────────────────────────────────
 
 // The grid, reduced to what a pathfinding algorithm needs: where the
 // walls are.
-const toGridModel = (grid) =>
+const toGridModel = (grid: Grid): Grid =>
   grid.map((row) => row.map((node) => ({ row: node.row, col: node.col, isWall: node.isWall })));
 
 // The route from one cell to another, computed without animating it.
 // This is the same generator the animated run uses, so the preview and
 // the run can never disagree.
-const computePreviewPath = (generator, grid, from, to) => {
+const computePreviewPath = (
+  generator: PathfindingAlgorithm['generator'],
+  grid: Grid,
+  from: CellRef,
+  to: CellRef
+): readonly CellRef[] => {
   if (!generator || grid.length === 0) return [];
 
   const steps = collectSteps(generator(toGridModel(grid), from, to));
@@ -36,18 +49,56 @@ const computePreviewPath = (generator, grid, from, to) => {
 const ROWS = 20;
 const COLS = 48;
 
-const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorithmKeyProp }) => {
-  const [grid, setGrid] = useState([]);
-  const [startPos, setStartPos] = useState({ row: 10, col: 4 });
-  const [endPos, setEndPos] = useState({ row: 10, col: 43 });
+/**
+ * A cell of the editable grid: an `animationHelpers` grid cell, but
+ * with the detector flags always present. `createInitialGrid` leaves
+ * `isPath` unset, but the maze builders spread the base cell and set
+ * `isVisited`/`isPath`, so every cell that reaches state has them —
+ * which is what `displayGrid` (and `GridCanvas`) read.
+ */
+type VisualGridCell = Omit<GridCell, 'isPath' | 'previousNode'> & {
+  isPath: boolean;
+  previousNode: VisualGridCell | null;
+};
+
+type MazeType = 'dfs' | 'recursive_division' | 'prims';
+
+/**
+ * The fields the header reads. The page passes the registry `meta`,
+ * which has no `timeComplexity`, so that chip falls back to `O(V+E)`.
+ */
+type AlgorithmInfo = {
+  name?: string;
+  description?: string;
+  timeComplexity?: string;
+  spaceComplexity?: string;
+};
+
+type PathFindingVisualizerProps = {
+  /** Passed by the page; the run's generator is derived from `algorithmKey` instead. */
+  algorithm?: PathfindingAlgorithm['generator'];
+  algorithmKey?: string;
+  algorithmInfo?: AlgorithmInfo;
+};
+
+type PathFinding3DVisualizerProps = {
+  grid: VisualGridCell[][];
+  startPos: CellRef;
+  endPos: CellRef;
+};
+
+const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorithmKeyProp }: PathFindingVisualizerProps) => {
+  const [grid, setGrid] = useState<VisualGridCell[][]>([]);
+  const [startPos, setStartPos] = useState<CellRef>({ row: 10, col: 4 });
+  const [endPos, setEndPos] = useState<CellRef>({ row: 10, col: 43 });
   const [isDrawing, setIsDrawing] = useState(false);
-  const [isDragging, setIsDragging] = useState(null); // 'start' | 'end' | null
+  const [isDragging, setIsDragging] = useState<'start' | 'end' | null>(null); // 'start' | 'end' | null
   const [is3DMode, setIs3DMode] = useState(false);
   const [liveMode] = useState(false);
-  const [selectedMazeType, setSelectedMazeType] = useState('dfs'); // 'dfs' | 'recursive_division' | 'prims'
+  const [selectedMazeType, setSelectedMazeType] = useState<MazeType>('dfs'); // 'dfs' | 'recursive_division' | 'prims'
   // The route shown while dragging in live mode. It is not part of the
   // trace, so it lives in its own state.
-  const [previewPath, setPreviewPath] = useState(null);
+  const [previewPath, setPreviewPath] = useState<string[] | null>(null);
   const algorithmKey = algorithmKeyProp
     || (algorithmInfo?.name?.toLowerCase().includes('a*') ? 'astar'
     : ['bfs', 'breadth'].some((s) => algorithmInfo?.name?.toLowerCase().includes(s)) ? 'bfs'
@@ -117,7 +168,9 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
     const baseGrid = buildBaseGrid();
     // Default to a pre-generated maze for immediate visual appeal in 3D mode
     const initialGrid = generateComplexMaze(baseGrid, startPos, endPos, 'recursive_division');
-    setGrid(initialGrid);
+    // The maze builders spread the base cells, so the runtime cells
+    // keep the grid-state fields the `MazeGrid` return type omits.
+    setGrid(initialGrid as VisualGridCell[][]);
   }, []);
 
   // Live-mode: re-run instantly whenever positions change
@@ -143,11 +196,11 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
     setGrid(g);
   };
 
-  const handleGenerateMaze = (overrideType) => {
+  const handleGenerateMaze = (overrideType?: string) => {
     if (isPlaying || grid.length === 0) return;
     const typeToUse = typeof overrideType === 'string' ? overrideType : selectedMazeType;
     const newGrid = generateComplexMaze(grid, startPos, endPos, typeToUse);
-    setGrid(newGrid);
+    setGrid(newGrid as VisualGridCell[][]);
   };
 
   // ── Animated visualize
@@ -169,7 +222,7 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
   const handleStepReset = () => reset();
 
   // ── Mouse handlers
-  const handleMouseDown = (row, col) => {
+  const handleMouseDown = (row: number, col: number) => {
     if (isPlaying) return;
     if (row === startPos.row && col === startPos.col) { setIsDragging('start'); return; }
     if (row === endPos.row && col === endPos.col) { setIsDragging('end'); return; }
@@ -177,7 +230,7 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
     toggleWall(row, col);
   };
 
-  const handleMouseEnter = (row, col) => {
+  const handleMouseEnter = (row: number, col: number) => {
     if (isPlaying) return;
     if (isDragging === 'start') {
       if (row === endPos.row && col === endPos.col) return;
@@ -223,7 +276,7 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
     setIsDrawing(false);
   };
 
-  const toggleWall = (row, col) => {
+  const toggleWall = (row: number, col: number) => {
     setGrid(prev =>
       prev.map(r =>
         r.map(n => {
@@ -307,7 +360,17 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
                   </button>
                 </div>
 
-                <TransformComponent wrapperClassName="w-full h-full" contentClassName="w-full h-full flex items-center justify-center">
+                {/* wrapperClassName/contentClassName are not TransformComponent
+                    props in react-zoom-pan-pinch v4 (renamed wrapperClass/
+                    contentClass), so these values are ignored at runtime today.
+                    The cast keeps the emitted props identical; renaming them
+                    would be a visual change, not a type port. */}
+                <TransformComponent
+                  {...({
+                    wrapperClassName: 'w-full h-full',
+                    contentClassName: 'w-full h-full flex items-center justify-center',
+                  } as Partial<React.ComponentProps<typeof TransformComponent>>)}
+                >
                   <div className="w-full max-w-[960px] rounded-2xl border border-line-subtle bg-paper-1 p-1 shadow-paper">
                     <GridCanvas
                       grid={displayGrid}
@@ -391,7 +454,7 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
               <select aria-label="Maze type"
                 value={selectedMazeType}
                 onChange={(e) => {
-                  setSelectedMazeType(e.target.value);
+                  setSelectedMazeType(e.target.value as MazeType);
                   handleGenerateMaze(e.target.value);
                 }}
                 disabled={isPlaying}
@@ -439,7 +502,7 @@ const PathFindingVisualizer = React.memo(({ algorithmInfo, algorithmKey: algorit
 
             {/* Speed Group */}
             <div className="flex bg-slate-100/60 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50 rounded-lg p-0.5">
-              {[['1x', 100], ['2x', 30], ['MAX', 8]].map(([label, val]) => (
+              {([['1x', 100], ['2x', 30], ['MAX', 8]] as [string, number][]).map(([label, val]) => (
                 <button
                   key={label}
                   onClick={() => setSpeed(val)}

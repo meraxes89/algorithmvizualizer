@@ -1,13 +1,27 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Play, Pause, RotateCcw, BookOpen, Code2 } from 'lucide-react';
 import ExplanationPanel from './educational/ExplanationPanel';
+import type { ExplanationAlgorithmInfo } from './educational/ExplanationPanel';
 const CodeViewer = lazy(() => import('./educational/CodeViewer'));
 import { triggerVictoryConfetti } from '../utils/confettiHelper';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
 import { dpAlgorithms } from '../algorithms/dp';
+import type { DPGenerator, DPStep } from '@core/steps';
 
-const DP_INFO = {
+/** Metadata for one dynamic program, plus the fields this visualizer renders itself. */
+type DPInfo = ExplanationAlgorithmInfo & {
+  timeComplexity: string;
+  pseudocode: string[];
+  codeSnippets: {
+    cpp: string;
+    java: string;
+    python: string;
+    javascript: string;
+  };
+};
+
+const DP_INFO: Record<string, DPInfo> = {
   knapsack: {
     name: '0/1 Knapsack Problem',
     description: 'Given weights and values of N items, put these items in a knapsack of capacity W to get the maximum total value in the knapsack.',
@@ -147,7 +161,11 @@ const DP_INFO = {
   }
 };
 
-const DPVisualizer = React.memo(({ algorithmType = 'knapsack' }) => {
+type DPVisualizerProps = {
+  algorithmType?: string;
+};
+
+const DPVisualizer = React.memo(({ algorithmType = 'knapsack' }: DPVisualizerProps) => {
   const [showExplanation, setShowExplanation] = useState(false);
   const [showCodeViewer, setShowCodeViewer] = useState(false);
 
@@ -164,7 +182,7 @@ const DPVisualizer = React.memo(({ algorithmType = 'knapsack' }) => {
   const s1 = "AGGTAB";
   const s2 = "GXTXAYB";
 
-  const steps = useMemo(() => {
+  const steps: DPStep[] = useMemo(() => {
     const entry = dpAlgorithms.find((algorithm) => algorithm.id === algorithmType);
     if (!entry) return [];
 
@@ -175,7 +193,7 @@ const DPVisualizer = React.memo(({ algorithmType = 'knapsack' }) => {
         first: s1,
         second: s2,
         count: 10,
-      })
+      }) as DPGenerator
     );
   }, [algorithmType]);
 

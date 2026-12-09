@@ -4,19 +4,43 @@ import { SPEED_PRESETS } from '../utils/animationHelpers';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
 import ExplanationPanel from './educational/ExplanationPanel';
+import type { TreeGenerator, TreeStep } from '../core/steps';
+import type { TreeNode } from '../algorithms/trees/tree';
+import type { TreeAlgorithmEntry } from '../data/treeAlgorithms';
+
+/** A laid-out node of the generated tree: a `TreeNode` with coordinates. */
+type GeneratedTreeNode = TreeNode & {
+  x: number;
+  y: number;
+  left: GeneratedTreeNode | null;
+  right: GeneratedTreeNode | null;
+};
+
+/** An edge of the generated tree, between two laid-out nodes. */
+type GeneratedTreeEdge = {
+  from: GeneratedTreeNode;
+  to: GeneratedTreeNode;
+};
+
+/** The generated tree in laid-out form, as held in component state. */
+type GeneratedTree = {
+  root: GeneratedTreeNode | null;
+  nodes: GeneratedTreeNode[];
+  edges: GeneratedTreeEdge[];
+};
 
 // Helper to generate a complete binary tree with coordinates
-const generateTree = (depth = 3) => {
+const generateTree = (depth = 3): GeneratedTree => {
   let idCounter = 1;
-  const nodes = [];
-  const edges = [];
+  const nodes: GeneratedTreeNode[] = [];
+  const edges: GeneratedTreeEdge[] = [];
   const yOffset = 115;
   const startY = 75;
 
-  const buildTree = (level, x, y, horizontalSpacing) => {
+  const buildTree = (level: number, x: number, y: number, horizontalSpacing: number): GeneratedTreeNode | null => {
     if (level > depth) return null;
 
-    const node = {
+    const node: GeneratedTreeNode = {
       id: idCounter++,
       x,
       y,
@@ -47,12 +71,18 @@ const generateTree = (depth = 3) => {
   return { root, nodes, edges };
 };
 
-const TreeVisualizer = React.memo(({ algorithm, algorithmInfo }) => {
-  const [treeData, setTreeData] = useState({ root: null, nodes: [], edges: [] });
-  const [speed, setSpeed] = useState(SPEED_PRESETS.FAST);
+/** The traversal generator and metadata the trees page hands down. */
+type TreeVisualizerProps = {
+  algorithm: (root: TreeNode | null) => TreeGenerator;
+  algorithmInfo: TreeAlgorithmEntry;
+};
+
+const TreeVisualizer = React.memo(({ algorithm, algorithmInfo }: TreeVisualizerProps) => {
+  const [treeData, setTreeData] = useState<GeneratedTree>({ root: null, nodes: [], edges: [] });
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.FAST);
 
   // The trace of the traversal being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<TreeStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.FAST,
