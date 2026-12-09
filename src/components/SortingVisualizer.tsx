@@ -14,22 +14,36 @@ import { toast } from './Toast';
 import { useGesture } from '@use-gesture/react';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
-import { SortingBars } from './visualizers/sorting/SortingBars';
+import { SortingBars, type SortColors } from './visualizers/sorting/SortingBars';
 import { viz } from '../theme/vizTokens';
+import type { SortGenerator } from '../core/steps';
+import type { SortingMeta } from '../algorithms/sorting/meta';
 
 // A stable empty list, so the derived index lists do not change identity
 // on every render.
-const EMPTY_INDICES = [];
+const EMPTY_INDICES: readonly number[] = [];
 
 // The colours the bars are painted with.
-const SORT_COLORS = {
+const SORT_COLORS: SortColors = {
   default: viz.idle,
   comparing: viz.compare,
   swapping: viz.swap,
   sorted: viz.sorted,
 };
 
-const SortingVisualizer = React.memo(({ algorithm, algorithmInfo, playbackSource = 'sorting' }) => {
+/**
+ * The generator and metadata the sorting page hands down, plus the
+ * playback lane name in compare mode. `color` is an optional legacy field
+ * this visualizer reads for the finish confetti; the registry meta itself
+ * does not carry it.
+ */
+type SortingVisualizerProps = {
+  algorithm: (input: readonly number[]) => SortGenerator;
+  algorithmInfo: SortingMeta & { color?: string };
+  playbackSource?: string;
+};
+
+const SortingVisualizer = React.memo(({ algorithm, algorithmInfo, playbackSource = 'sorting' }: SortingVisualizerProps) => {
   const [arraySize, setArraySize] = useState(40);
 
   const [showSettings, setShowSettings] = useState(false);
@@ -91,7 +105,7 @@ const SortingVisualizer = React.memo(({ algorithm, algorithmInfo, playbackSource
   const swappingIndices = view?.swapping ?? EMPTY_INDICES;
   const sortedIndices = view?.sorted ?? EMPTY_INDICES;
 
-  const resetArray = (customArray = null) => {
+  const resetArray = (customArray: number[] | null = null) => {
     setHasStarted(false);
     setInputArray(customArray || generateRandomArray(arraySize));
   };
@@ -136,7 +150,7 @@ const SortingVisualizer = React.memo(({ algorithm, algorithmInfo, playbackSource
     reset();
   };
 
-  const handleCustomTest = (testArray) => {
+  const handleCustomTest = (testArray: number[]) => {
     resetArray(testArray);
     setShowCustomTest(false);
   };
@@ -228,7 +242,17 @@ const SortingVisualizer = React.memo(({ algorithm, algorithmInfo, playbackSource
                   </button>
                 </div>
 
-                <TransformComponent wrapperClassName="w-full h-full" contentClassName="w-full h-full flex items-end justify-center">
+                {/* wrapperClassName/contentClassName are not TransformComponent
+                    props in react-zoom-pan-pinch v4 (renamed wrapperClass/
+                    contentClass), so these values are ignored at runtime today.
+                    The cast keeps the emitted props identical; renaming them
+                    would be a visual change, not a type port. */}
+                <TransformComponent
+                  {...({
+                    wrapperClassName: 'w-full h-full',
+                    contentClassName: 'w-full h-full flex items-end justify-center',
+                  } as Partial<React.ComponentProps<typeof TransformComponent>>)}
+                >
                   <SortingBars
                     view={{
                       array,

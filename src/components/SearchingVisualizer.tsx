@@ -7,18 +7,26 @@ import CustomTestCases from './educational/CustomTestCases';
 import StepControls from './educational/StepControls';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
-import { SearchingBars } from './visualizers/searching/SearchingBars';
+import { SearchingBars, type SearchColors } from './visualizers/searching/SearchingBars';
 import { viz } from '../theme/vizTokens';
+import type { SearchingMeta } from '../algorithms/searching/meta';
+import type { SearchGenerator } from '../core/steps';
 
 // The colours the bars are painted with.
-const SEARCH_COLORS = {
+const SEARCH_COLORS: SearchColors = {
   default: viz.nodeVisitedSoft,
   range: viz.nodeVisitedFrom,
   current: viz.swap,
   found: viz.sorted,
 };
 
-const SearchingVisualizer = React.memo(({ algorithm, algorithmInfo }) => {
+/** The searching generator and its metadata, as handed down by the page. */
+type SearchingVisualizerProps = {
+  algorithm: (array: readonly number[], target: number) => SearchGenerator;
+  algorithmInfo: SearchingMeta;
+};
+
+const SearchingVisualizer = React.memo(({ algorithm, algorithmInfo }: SearchingVisualizerProps) => {
   const [arraySize, setArraySize] = useState(30);
   const [array, setArray] = useState(() => generateSortedArray(30, 1, 100));
   const [target, setTarget] = useState(0);

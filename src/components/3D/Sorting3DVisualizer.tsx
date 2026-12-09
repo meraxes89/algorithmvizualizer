@@ -9,14 +9,26 @@ import { createVisibilityRenderLoop } from '../../utils/renderLoop';
 const dummy = new THREE.Object3D();
 const tempColor = new THREE.Color();
 
-const Sorting3DVisualizer = React.memo(({ array = [], comparing = [], swapped = [], pivot = null }) => {
+export type Sorting3DVisualizerProps = {
+  array?: readonly number[];
+  comparing?: readonly number[];
+  swapped?: readonly number[];
+  pivot?: number | null;
+};
+
+type Sorting3DInstancedMesh = THREE.InstancedMesh<
+  THREE.BoxGeometry,
+  THREE.MeshStandardMaterial
+>;
+
+const Sorting3DVisualizer = React.memo(({ array = [], comparing = [], swapped = [], pivot = null }: Sorting3DVisualizerProps) => {
   const { isDark } = useTheme();
   const colors = useVizColors();
-  const mountRef = useRef(null);
-  const sceneRef = useRef(null);
-  const cameraRef = useRef(null);
-  const rendererRef = useRef(null);
-  const instancedMeshRef = useRef(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const instancedMeshRef = useRef<Sorting3DInstancedMesh | null>(null);
 
   const comparingSet = useMemo(() => new Set(comparing), [comparing]);
   const swappedSet = useMemo(() => new Set(swapped), [swapped]);
