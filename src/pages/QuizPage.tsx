@@ -3,7 +3,16 @@ import { CheckCircle2, XCircle, Award, RefreshCw, Flame, ArrowRight, Trophy } fr
 import confetti from 'canvas-confetti';
 import PageShell from '../components/ui/PageShell';
 
-const QUIZ_QUESTIONS = [
+type QuizQuestion = {
+  id: number;
+  title: string;
+  question: string;
+  options: string[];
+  correct: number;
+  explanation: string;
+};
+
+const QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 1,
     title: 'Bubble Sort Pass Prediction',
@@ -58,15 +67,15 @@ const QUIZ_QUESTIONS = [
 
 const QuizPage = () => {
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [selectedOption, setSelectedOption] = useState(null);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
-  const [, setAnswers] = useState({});
+  const [, setAnswers] = useState<Record<number, number>>({});
 
   const currentQ = QUIZ_QUESTIONS[currentIdx];
 
-  const handleSelectOption = (index) => {
+  const handleSelectOption = (index: number) => {
     if (selectedOption !== null) return;
 
     setSelectedOption(index);

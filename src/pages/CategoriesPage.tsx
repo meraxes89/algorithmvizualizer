@@ -1,15 +1,26 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Sparkles, Zap } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import TiltCard from '../components/TiltCard';
 import { algorithmFamilies, tools } from '../registry';
 import { familyIcons, toolIcons } from '../components/ui/registryIcons';
 
-const EASE = [0.22, 1, 0.36, 1];
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+type CategoryCard = {
+  title: string;
+  description: string;
+  Icon: LucideIcon;
+  path: string;
+  tag: string;
+  algorithms: readonly string[];
+  more: number;
+};
 
 // Every card and every algorithm name comes from the registry, so a
 // newly registered algorithm shows up here without an edit.
-const CATEGORIES = [
+const CATEGORIES: CategoryCard[] = [
   ...algorithmFamilies.map((family) => ({
     title: family.name,
     description: family.description,

@@ -5,16 +5,6 @@
   "src/App.jsx",
   "src/index.jsx",
   "src/pages/ArenaPage.jsx",
-  "src/pages/CategoriesPage.jsx",
-  "src/pages/DPPage.jsx",
-  "src/pages/GraphPage.jsx",
   "src/pages/Home.jsx",
-  "src/pages/NotFoundPage.jsx",
-  "src/pages/PathFindingPage.jsx",
-  "src/pages/PlaygroundPage.jsx",
-  "src/pages/QuizPage.jsx",
-  "src/pages/RecursionAlgorithms.jsx",
-  "src/pages/SearchingPage.jsx",
-  "src/pages/SortingPage.jsx",
-  "src/pages/TreeAlgorithms.jsx"
+  "src/pages/PlaygroundPage.jsx"
 ]

@@ -18,9 +18,9 @@ const SortingPage = () => {
   const { selected: selectedAlgorithm, select: selectAlgorithm } =
     useParamSelection(algorithms);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
-  const [compareAlgos, setCompareAlgos] = useState(null);
+  const [compareAlgos, setCompareAlgos] = useState<typeof algorithms | null>(null);
 
-  const handleCompare = (algo1Name, algo2Name) => {
+  const handleCompare = (algo1Name: string, algo2Name: string) => {
     const a1 = algorithms.find((a) => a.name === algo1Name);
     const a2 = algorithms.find((a) => a.name === algo2Name);
     if (a1 && a2) {

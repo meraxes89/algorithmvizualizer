@@ -42,7 +42,7 @@ const TreeAlgorithms = () => {
     ...entry,
     operations: (entry.operations ?? []).map((operation) => ({
       ...operation,
-      ...TRAVERSALS[operation.id],
+      ...TRAVERSALS[operation.id as keyof typeof TRAVERSALS],
     })),
   }));
 
@@ -56,7 +56,7 @@ const TreeAlgorithms = () => {
     'op'
   );
 
-  const CategoryVisualizer = VISUALIZERS[selectedCategory.id];
+  const CategoryVisualizer = VISUALIZERS[selectedCategory.id as keyof typeof VISUALIZERS];
 
   return (
     <PageShell
@@ -96,8 +96,8 @@ const TreeAlgorithms = () => {
           <CategoryVisualizer />
         ) : (
           <TreeVisualizer
-            algorithm={selectedOperation?.fn}
-            algorithmInfo={selectedOperation?.info}
+            algorithm={selectedOperation!.fn}
+            algorithmInfo={selectedOperation!.info}
           />
         )}
       </Suspense>
