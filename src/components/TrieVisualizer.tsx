@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Plus, Trash2, Search, Shuffle, RotateCcw, Settings, BarChart3, MessageSquare, TextCursorInput } from 'lucide-react';
 import { SPEED_PRESETS } from '../utils/animationHelpers';
 import {
@@ -14,6 +14,47 @@ import {
 import { getTrieStats, layoutTrie } from '../algorithms/trees/trie/trie-layout';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { TreeLogEntry, TrieGenerator, TrieStep } from '../core/steps';
+import type { TrieNode } from '../algorithms/trees/trie/trie';
+
+/** A laid-out trie node: a `TrieNode` with the coordinates `layoutTrie` assigns. */
+type LaidOutTrieNode = TrieNode & {
+  x: number;
+  y: number;
+};
+
+/** An edge of a laid-out trie, between two laid-out nodes. */
+type LaidOutTrieEdge = {
+  from: LaidOutTrieNode;
+  to: LaidOutTrieNode;
+  char: string;
+};
+
+/** The laid-out trie in the form this visualizer draws. */
+type LaidOutTrie = {
+  nodes: LaidOutTrieNode[];
+  edges: LaidOutTrieEdge[];
+};
+
+/** The trie statistics shown in the stats bar. */
+type TrieStats = ReturnType<typeof getTrieStats>;
+
+/**
+ * A node id taken from a step view's state table.
+ *
+ * `Object.entries` yields string keys, while laid-out node ids are
+ * numbers; the union keeps the existing comparisons compiling without
+ * changing what they compare at runtime.
+ */
+type StateNodeId = string | number | null;
+
+/**
+ * The kind of a log line, as coloured and iconed below.
+ *
+ * `delete` is not produced by the typed trie log entries, but the
+ * helpers below handle it and that case is preserved as-is.
+ */
+type LogKind = TreeLogEntry['type'] | 'delete';
 
 /* ------------------------------------------------------------------ */
 /*  TrieVisualizer – interactive Prefix Tree playground               */
@@ -21,13 +62,13 @@ import { collectSteps } from '../core/playback';
 
 const TrieVisualizer = React.memo(() => {
   // Tree state
-  const [trieRoot, setTrieRoot] = useState(null);
-  const [treeData, setTreeData] = useState({ nodes: [], edges: [] });
-  const [stats, setStats] = useState({ wordCount: 0, nodeCount: 0, maxDepth: 0 });
+  const [trieRoot, setTrieRoot] = useState<TrieNode | null>(null);
+  const [treeData, setTreeData] = useState<LaidOutTrie>({ nodes: [], edges: [] });
+  const [stats, setStats] = useState<TrieStats>({ wordCount: 0, nodeCount: 0, maxDepth: 0 });
 
   // Animation state
   // The trace of the operation being played, and the engine playing it.
-  const [trace, setTrace] = useState([]);
+  const [trace, setTrace] = useState<TrieStep[]>([]);
   const { index, isPlaying } = usePlayback(trace, {
     autoplay: true,
     speed: SPEED_PRESETS.MEDIUM,
@@ -40,7 +81,7 @@ const TrieVisualizer = React.memo(() => {
   const activeNode = view?.active ?? null;
   const visitedNodes = view?.order ?? [];
   const foundNodes = view?.found ?? [];
-  const deletingNode = useMemo(
+  const deletingNode: StateNodeId = useMemo(
     () =>
       Object.entries(view?.states ?? {}).find(([, state]) => state === 'deleting')?.[0] ??
       null,
@@ -55,18 +96,18 @@ const TrieVisualizer = React.memo(() => {
 
   // UI state
   const [inputValue, setInputValue] = useState('');
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
   const [showSettings, setShowSettings] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
   const [showStats, setShowStats] = useState(true);
 
 
-  const logEndRef = useRef(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
 
   // Layout callback
-  const refreshLayout = useCallback((root = trieRoot) => {
+  const refreshLayout = useCallback((root: TrieNode | null = trieRoot) => {
     if (!root) return;
-    setTreeData(layoutTrie(root));
+    setTreeData(layoutTrie(root) as LaidOutTrie);
     setStats(getTrieStats(root));
   }, [trieRoot]);
 
@@ -116,7 +157,7 @@ const TrieVisualizer = React.memo(() => {
     const val = parsedValue();
     if (!val || isRunning) return;
 
-    setTrace(collectSteps(trieInsert(trieRoot, val)));
+    setTrace(collectSteps(trieInsert(trieRoot, val) as unknown as TrieGenerator));
     setInputValue('');
   };
 
@@ -124,32 +165,32 @@ const TrieVisualizer = React.memo(() => {
     const val = parsedValue();
     if (!val || isRunning) return;
 
-    setTrace(collectSteps(trieSearch(trieRoot, val)));
+    setTrace(collectSteps(trieSearch(trieRoot, val) as unknown as TrieGenerator));
   };
 
   const handleAutocomplete = () => {
     const val = parsedValue();
     if (!val || isRunning) return;
 
-    setTrace(collectSteps(trieAutocomplete(trieRoot, val)));
+    setTrace(collectSteps(trieAutocomplete(trieRoot, val) as unknown as TrieGenerator));
   };
 
   const handleDelete = () => {
     const val = parsedValue();
     if (!val || isRunning) return;
 
-    setTrace(collectSteps(trieDelete(trieRoot, val)));
+    setTrace(collectSteps(trieDelete(trieRoot, val) as unknown as TrieGenerator));
     setInputValue('');
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isRunning) handleInsert();
   };
 
   /* ---------- UI rendering helpers ---------- */
 
-  const getGradId = (node) => {
-    if (deletingNode === node.id) return 'trie-grad-deleting';
+  const getGradId = (node: LaidOutTrieNode) => {
+    if ((deletingNode as StateNodeId) === node.id) return 'trie-grad-deleting';
     if (foundNodes.includes(node.id)) return 'trie-grad-found';
     if (activeNode === node.id) return 'trie-grad-active';
     if (visitedNodes.includes(node.id)) return 'trie-grad-visited';
@@ -157,8 +198,8 @@ const TrieVisualizer = React.memo(() => {
     return 'trie-grad-default';
   };
 
-  const getStrokeColor = (node) => {
-    if (deletingNode === node.id) return 'var(--viz-node-delete-soft)';
+  const getStrokeColor = (node: LaidOutTrieNode) => {
+    if ((deletingNode as StateNodeId) === node.id) return 'var(--viz-node-delete-soft)';
     if (foundNodes.includes(node.id)) return 'var(--viz-node-found-soft)';
     if (activeNode === node.id) return 'var(--viz-node-active-soft)';
     if (visitedNodes.includes(node.id)) return 'var(--viz-node-visited-soft)';
@@ -168,7 +209,7 @@ const TrieVisualizer = React.memo(() => {
 
   /* ---------- Log Styling ---------- */
 
-  const logColor = (type) => {
+  const logColor = (type: LogKind) => {
     switch (type) {
       case 'start': return 'text-blue-600 dark:text-blue-300';
       case 'compare': return 'text-amber-800 dark:text-amber-300';
@@ -181,7 +222,7 @@ const TrieVisualizer = React.memo(() => {
     }
   };
 
-  const logIcon = (type) => {
+  const logIcon = (type: LogKind) => {
     switch (type) {
       case 'start': return '▶';
       case 'compare': return '⇄';
@@ -397,7 +438,7 @@ const TrieVisualizer = React.memo(() => {
               const fromActive = activeNode === edge.from.id || visitedNodes.includes(edge.from.id);
               const toActive = activeNode === edge.to.id || visitedNodes.includes(edge.to.id);
               const isFound = foundNodes.includes(edge.from.id) && foundNodes.includes(edge.to.id);
-              const isDeleting = deletingNode === edge.to.id;
+              const isDeleting = (deletingNode as StateNodeId) === edge.to.id;
 
               let stroke = 'var(--viz-edge)';
               if (isDeleting) stroke = 'var(--viz-node-delete-to)';
@@ -447,7 +488,7 @@ const TrieVisualizer = React.memo(() => {
               const isHighlighted =
                 activeNode === node.id ||
                 foundNodes.includes(node.id) ||
-                deletingNode === node.id;
+                (deletingNode as StateNodeId) === node.id;
 
               const isRoot = node.char === 'ROOT';
               const radius = isRoot ? 25 : 22;

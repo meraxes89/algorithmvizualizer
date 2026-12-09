@@ -6,8 +6,6 @@
   "src/components/3D/Sorting3DVisualizer.jsx",
   "src/components/SearchingVisualizer.jsx",
   "src/components/SortingVisualizer.jsx",
-  "src/components/TreeRecursionVisualizer.jsx",
-  "src/components/TrieVisualizer.jsx",
   "src/index.jsx",
   "src/pages/ArenaPage.jsx",
   "src/pages/CategoriesPage.jsx",

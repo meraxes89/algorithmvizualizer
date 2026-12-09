@@ -9,7 +9,7 @@ const loadVisualizer = (specifier: string): Promise<{ default: ComponentType }> 
   import(specifier) as Promise<{ default: ComponentType }>;
 
 const renderVisualizer = async () => {
-  const TrieVisualizer = (await loadVisualizer('./TrieVisualizer.jsx')).default;
+  const TrieVisualizer = (await loadVisualizer('./TrieVisualizer')).default;
 
   return render(<TrieVisualizer />);
 };

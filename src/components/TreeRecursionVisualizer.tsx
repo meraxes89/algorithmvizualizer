@@ -11,7 +11,63 @@ import {
 } from '../algorithms/recursion/engine';
 import { usePlayback } from '../hooks/usePlayback';
 import { collectSteps } from '../core/playback';
+import type { RecursionNode, RecursionStep } from '@core/steps';
 import { recursionAlgorithmsData } from '../data/recursionAlgorithms';
+import type { RecursionAlgorithmEntry } from '../data/recursionAlgorithms';
+
+type TreeRecursionVisualizerProps = {
+  algorithmId: string;
+};
+
+type RecursionMeta = Partial<RecursionAlgorithmEntry>;
+
+/**
+ * A trace step as read by the rendering helpers below.
+ *
+ * The typed engines yield `RecursionStep`s (the node map lives in
+ * `view`); the helpers also read the pre-contract `nodeId`, `type` and
+ * `returnValue` fields, so they stay optional here and that code is
+ * preserved as-is.
+ */
+type RecursionTraceStep = RecursionStep & {
+  nodeId?: string;
+  type?: string;
+  returnValue?: string;
+};
+
+/** A node of the laid-out call tree drawn below. */
+type LayoutNode = {
+  id: string;
+  parentId: string | null;
+  callArgs: string;
+  depth: number;
+  children: LayoutNode[];
+  x: number;
+  y: number;
+  leafWidth: number;
+  nodeWidth: number;
+};
+
+/**
+ * An edge of the laid-out call tree.
+ *
+ * `computeTreeLayout` stores the laid-out node objects, while the
+ * rendering below compares the endpoints against node ids and looks
+ * them up in the visible-steps map; the union keeps both uses
+ * compiling without changing the values at runtime.
+ */
+type LayoutEdge = {
+  from: LayoutNode | string;
+  to: LayoutNode | string;
+};
+
+/** The laid-out call tree in the form this visualizer draws. */
+type TreeLayout = {
+  nodes: LayoutNode[];
+  edges: LayoutEdge[];
+  finalWidth: number;
+  finalHeight: number;
+};
 
 /* ------------------------------------------------------------------ */
 /*  Tree Layout Helper                                                */
@@ -19,14 +75,14 @@ import { recursionAlgorithmsData } from '../data/recursionAlgorithms';
 
 // Builds a tree of nodes from the trace.
 // We do a full pass over the trace to find all CALL events and establish parent-child relationships.
-function computeTreeLayout(nodes, svgWidth = 1100, svgHeight = 500) {
+function computeTreeLayout(nodes: Readonly<Record<string, RecursionNode>>, svgWidth = 1100, svgHeight = 500): TreeLayout {
   const entries = Object.values(nodes ?? {});
   if (entries.length === 0) {
     return { nodes: [], edges: [], finalWidth: svgWidth, finalHeight: svgHeight };
   }
 
-  const nodeMap = new Map();
-  const rootNodes = [];
+  const nodeMap = new Map<string, LayoutNode>();
+  const rootNodes: LayoutNode[] = [];
   let maxNodeWidth = 80;
 
   for (const entry of entries) {
@@ -34,7 +90,7 @@ function computeTreeLayout(nodes, svgWidth = 1100, svgHeight = 500) {
     const nodeW = Math.max(80, argLength * 8 + 20);
     if (nodeW > maxNodeWidth) maxNodeWidth = nodeW;
 
-    const newNode = {
+    const newNode: LayoutNode = {
       id: entry.id,
       parentId: entry.parentId,
       callArgs: entry.callArgs,
@@ -59,7 +115,7 @@ function computeTreeLayout(nodes, svgWidth = 1100, svgHeight = 500) {
 
   // Calculate widths for the n-ary tree.
   let maxDepth = 0;
-  function computeWidths(node) {
+  function computeWidths(node: LayoutNode) {
     if (node.depth > maxDepth) maxDepth = node.depth;
     if (node.children.length === 0) {
       node.leafWidth = 1;
@@ -76,13 +132,13 @@ function computeTreeLayout(nodes, svgWidth = 1100, svgHeight = 500) {
   rootNodes.forEach((root) => computeWidths(root));
 
   // Place the nodes.
-  const placed = [];
-  const edges = [];
+  const placed: LayoutNode[] = [];
+  const edges: LayoutEdge[] = [];
   const padY = 60;
   const yGap = 70;
   const xGap = 30;
 
-  const assignPositions = (node, depth, xStart) => {
+  const assignPositions: (node: LayoutNode, depth: number, xStart: number) => void = (node, depth, xStart) => {
     node.y = padY + depth * yGap;
     const allocated = node.leafWidth * (xGap + maxNodeWidth);
     node.x = xStart + allocated / 2;
@@ -117,14 +173,14 @@ function computeTreeLayout(nodes, svgWidth = 1100, svgHeight = 500) {
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 
-const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
+const TreeRecursionVisualizer = React.memo(({ algorithmId }: TreeRecursionVisualizerProps) => {
   // Config state
   const [inputValue, setInputValue] = useState('');
   
   // Simulation State
-  const [trace, setTrace] = useState([]);
-  const [treeLayout, setTreeLayout] = useState({ nodes: [], edges: [], finalWidth: 800, finalHeight: 460 });
-  const [speed, setSpeed] = useState(SPEED_PRESETS.MEDIUM);
+  const [trace, setTrace] = useState<RecursionTraceStep[]>([]);
+  const [treeLayout, setTreeLayout] = useState<TreeLayout>({ nodes: [], edges: [], finalWidth: 800, finalHeight: 460 });
+  const [speed, setSpeed] = useState<number>(SPEED_PRESETS.MEDIUM);
 
   const {
     index: currentStepIndex,
@@ -153,7 +209,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
   }, [currentStep]);
 
   // Refs for auto-scroll and animation
-  const timerRef = useRef(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Update default input based on algorithm
   useEffect(() => {
@@ -171,7 +227,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
 
   // Clean up timer on unmount
   useEffect(() => {
-    return () => clearInterval(timerRef.current);
+    return () => clearInterval(timerRef.current as ReturnType<typeof setInterval> | undefined);
   }, []);
 
 
@@ -181,7 +237,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
   const handleRun = () => {
     handleReset();
 
-    let newTrace = [];
+    let newTrace: RecursionTraceStep[] = [];
 
     try {
       if (algorithmId === 'factorial') {
@@ -190,7 +246,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
         newTrace = collectSteps(runFibonacciTrace(parseInt(inputValue, 10)));
       } else if (algorithmId === 'permutations') {
         const arr = inputValue.split(',').map((s) => s.trim());
-        newTrace = collectSteps(runPermutationsTrace(arr));
+        newTrace = collectSteps(runPermutationsTrace(arr as unknown as number[]));
       } else if (algorithmId === 'combinationSum') {
         const parts = inputValue.split(';');
         const arr = parts[0].split(',').map(Number);
@@ -200,7 +256,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
         newTrace = collectSteps(runGenerateParenthesesTrace(parseInt(inputValue, 10)));
       } else if (algorithmId === 'subsets') {
         const arr = inputValue.split(',').map((s) => s.trim());
-        newTrace = collectSteps(runSubsetsTrace(arr));
+        newTrace = collectSteps(runSubsetsTrace(arr as unknown as number[]));
       }
     } catch (e) {
       console.error(e);
@@ -239,7 +295,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
   // A node is visible if it was CALLed before or at the current step.
   // An edge is visible if the target node is visible.
   const visibleNodesMap = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string | LayoutNode | undefined, RecursionTraceStep>();
     for (let i = 0; i <= currentStepIndex; i++) {
       if (trace[i]) {
         // Track the latest state of each node
@@ -252,7 +308,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
   // Which node is currently active?
   const activeNodeId = currentStep ? currentStep.nodeId : null;
 
-  const getGradId = (nodeId) => {
+  const getGradId = (nodeId: string) => {
     if (nodeId === activeNodeId) return 'rec-grad-active';
     const state = visibleNodesMap.get(nodeId);
     if (!state) return 'rec-grad-default';
@@ -261,7 +317,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
     return 'rec-grad-visited'; // ongoing CALL
   };
 
-  const getStrokeColor = (nodeId) => {
+  const getStrokeColor = (nodeId: string) => {
     if (nodeId === activeNodeId) return 'var(--viz-node-active-soft)'; // yellow
     const state = visibleNodesMap.get(nodeId);
     if (!state) return 'var(--viz-node-default-soft)';
@@ -270,7 +326,7 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
     return 'var(--viz-node-visited-soft)';
   };
 
-  const meta = recursionAlgorithmsData[algorithmId] || {};
+  const meta: RecursionMeta = (recursionAlgorithmsData as Record<string, RecursionMeta | undefined>)[algorithmId] || {};
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden">
@@ -434,10 +490,10 @@ const TreeRecursionVisualizer = React.memo(({ algorithmId }) => {
                   return (
                     <line
                       key={`edge-${i}`}
-                      x1={fromNode.x}
-                      y1={fromNode.y}
-                      x2={toNode.x}
-                      y2={toNode.y}
+                      x1={fromNode!.x}
+                      y1={fromNode!.y}
+                      x2={toNode!.x}
+                      y2={toNode!.y}
                       stroke={stroke}
                       strokeWidth={isActive ? 4 : 2}
                       strokeDasharray={isBacktracking ? "5,5" : "none"}
