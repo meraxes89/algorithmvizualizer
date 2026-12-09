@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
 import { ArrowRight, Play, BarChart3 } from 'lucide-react';
 
-const ComparisonMode = React.memo(({ algorithms, onCompare, isOpen }) => {
+/** An algorithm that can be picked for comparison, by display name. */
+export type ComparableAlgorithm = {
+  name: string;
+};
+
+export type ComparisonModeProps = {
+  algorithms: readonly ComparableAlgorithm[];
+  onCompare: (algo1: string, algo2: string) => void;
+  isOpen: boolean;
+};
+
+const ComparisonMode = React.memo(({ algorithms, onCompare, isOpen }: ComparisonModeProps) => {
   const [algo1, setAlgo1] = useState(algorithms[0]?.name || '');
   const [algo2, setAlgo2] = useState(algorithms[1]?.name || '');
 

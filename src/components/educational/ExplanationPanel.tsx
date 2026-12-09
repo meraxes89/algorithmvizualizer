@@ -1,7 +1,28 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, X, BookOpen, Clock, Cpu, Zap, AlertTriangle, CheckCircle } from 'lucide-react';
 
-const ExplanationPanel = React.memo(({ algorithmInfo, isOpen, onClose }) => {
+/** The educational fields the panel reads from an algorithm's metadata. */
+export type ExplanationAlgorithmInfo = {
+  name: string;
+  description: string;
+  purpose?: string;
+  workingPrinciple?: string;
+  bestCase?: string;
+  averageCase?: string;
+  worstCase?: string;
+  spaceComplexity: string;
+  applications?: readonly string[];
+  advantages?: readonly string[];
+  disadvantages?: readonly string[];
+};
+
+export type ExplanationPanelProps = {
+  algorithmInfo?: ExplanationAlgorithmInfo | null;
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+const ExplanationPanel = React.memo(({ algorithmInfo, isOpen, onClose }: ExplanationPanelProps) => {
   const [isExpanded, setIsExpanded] = useState(true);
 
   if (!isOpen || !algorithmInfo) return null;

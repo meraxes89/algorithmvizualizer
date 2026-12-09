@@ -4,7 +4,18 @@ import { useCanvasPalette } from '../../utils/useCanvasPalette';
 const BAR_COUNT = 44;
 const HOLD_FRAMES = 80;
 
-function shuffled(n) {
+type LiveSortState = {
+  bars: number[];
+  outer: number;
+  inner: number;
+  hold: number;
+};
+
+type LiveSortCanvasProps = {
+  className?: string;
+};
+
+function shuffled(n: number): number[] {
   const arr = Array.from({ length: n }, (_, i) => 8 + Math.round((i / (n - 1)) * 92));
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -13,11 +24,11 @@ function shuffled(n) {
   return arr;
 }
 
-function createState() {
+function createState(): LiveSortState {
   return { bars: shuffled(BAR_COUNT), outer: 1, inner: 0, hold: 0 };
 }
 
-function stepInsertion(st) {
+function stepInsertion(st: LiveSortState): void {
   if (st.outer >= st.bars.length) {
     st.hold++;
     if (st.hold > HOLD_FRAMES) Object.assign(st, createState());
@@ -35,9 +46,9 @@ function stepInsertion(st) {
   }
 }
 
-export default function LiveSortCanvas({ className = '' }) {
-  const canvasRef = useRef(null);
-  const stateRef = useRef(null);
+export default function LiveSortCanvas({ className = '' }: LiveSortCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef<LiveSortState | null>(null);
   if (!stateRef.current) stateRef.current = createState();
   const palette = useCanvasPalette();
 
@@ -67,6 +78,7 @@ export default function LiveSortCanvas({ className = '' }) {
 
     const draw = () => {
       const st = stateRef.current;
+      if (!st) return;
       const { ink1, accent } = palette;
       ctx.clearRect(0, 0, width, height);
 
@@ -107,7 +119,9 @@ export default function LiveSortCanvas({ className = '' }) {
         raf = 0;
         return;
       }
-      stepInsertion(stateRef.current);
+      const st = stateRef.current;
+      if (!st) return;
+      stepInsertion(st);
       draw();
       raf = requestAnimationFrame(tick);
     };
@@ -142,8 +156,11 @@ export default function LiveSortCanvas({ className = '' }) {
     document.addEventListener('visibilitychange', onVisibility);
 
     if (reduceMotion) {
-      stateRef.current.bars.sort((a, b) => a - b);
-      stateRef.current.outer = BAR_COUNT + 1;
+      const st = stateRef.current;
+      if (st) {
+        st.bars.sort((a, b) => a - b);
+        st.outer = BAR_COUNT + 1;
+      }
       draw();
     } else {
       start();

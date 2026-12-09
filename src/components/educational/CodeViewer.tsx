@@ -14,7 +14,20 @@ SyntaxHighlighter.registerLanguage('python', python);
 SyntaxHighlighter.registerLanguage('javascript', javascript);
 import { Copy, Download, Code2, X } from 'lucide-react';
 
-const LANGUAGES = [
+type CodeLanguageId = 'cpp' | 'java' | 'python' | 'javascript';
+
+type LanguageOption = {
+  id: CodeLanguageId;
+  name: string;
+};
+
+type CodeViewerProps = {
+  codeSnippets: Record<CodeLanguageId, string>;
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+const LANGUAGES: LanguageOption[] = [
   { id: 'cpp', name: 'C++'},
   { id: 'java', name: 'Java'},
   { id: 'python', name: 'Python' },
@@ -37,8 +50,8 @@ const LINE_NUMBER_STYLE = {
   paddingRight: '15px',
 };
 
-const CodeViewer = React.memo(({ codeSnippets, isOpen, onClose }) => {
-  const [selectedLanguage, setSelectedLanguage] = useState('cpp');
+const CodeViewer = React.memo(({ codeSnippets, isOpen, onClose }: CodeViewerProps) => {
+  const [selectedLanguage, setSelectedLanguage] = useState<CodeLanguageId>('cpp');
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;

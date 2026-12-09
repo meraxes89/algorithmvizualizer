@@ -1,12 +1,39 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
+import type { CellRef } from '@core/steps';
 import useCanvasPalette from '../../utils/useCanvasPalette';
+import type { GridNode } from '../../algorithms/pathfinding/grid';
+import type { VizColors } from '../../theme/vizTokens';
 
 const CELL = 20;
 
-const GridCanvas = ({ grid, rows, cols, onCellDown, onCellEnter, onPointerUp }) => {
-  const canvasRef = useRef(null);
-  const lastCellRef = useRef(null);
-  const { viz: colors } = useCanvasPalette();
+/**
+ * A node as drawn: the pathfinding grid model (`GridNode` carries only
+ * row/col/isWall/weight) plus the display flags the consumer derives
+ * from the current step (`isStart`/`isEnd`/`isVisited`/`isPath`).
+ */
+type GridCanvasNode = GridNode & {
+  readonly isStart: boolean;
+  readonly isEnd: boolean;
+  readonly isPath: boolean;
+  readonly isVisited: boolean;
+};
+
+type GridCanvasProps = {
+  grid: readonly (readonly GridCanvasNode[])[];
+  rows: number;
+  cols: number;
+  onCellDown?: (row: number, col: number) => void;
+  onCellEnter?: (row: number, col: number) => void;
+  onPointerUp?: () => void;
+};
+
+const GridCanvas = ({ grid, rows, cols, onCellDown, onCellEnter, onPointerUp }: GridCanvasProps) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const lastCellRef = useRef<CellRef | null>(null);
+  const { viz: vizColors } = useCanvasPalette();
+  // `viz` has no `background` token; the read below yields `undefined`
+  // at runtime (a no-op fill), preserved verbatim from the JSX original.
+  const colors = vizColors as VizColors & { background: string };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -67,7 +94,7 @@ const GridCanvas = ({ grid, rows, cols, onCellDown, onCellEnter, onPointerUp }) 
     ctx.stroke();
   }, [grid, rows, cols, colors]);
 
-  const cellFromEvent = (event) => {
+  const cellFromEvent = (event: PointerEvent<HTMLCanvasElement>): CellRef | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
@@ -77,7 +104,7 @@ const GridCanvas = ({ grid, rows, cols, onCellDown, onCellEnter, onPointerUp }) 
     return { row, col };
   };
 
-  const handlePointerDown = (event) => {
+  const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>): void => {
     event.preventDefault();
     const cell = cellFromEvent(event);
     if (!cell) return;
@@ -86,7 +113,7 @@ const GridCanvas = ({ grid, rows, cols, onCellDown, onCellEnter, onPointerUp }) 
     onCellDown?.(cell.row, cell.col);
   };
 
-  const handlePointerMove = (event) => {
+  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>): void => {
     if (event.buttons !== 1) return;
     const cell = cellFromEvent(event);
     if (!cell) return;

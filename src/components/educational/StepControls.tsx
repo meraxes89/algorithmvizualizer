@@ -2,6 +2,29 @@ import React, { useEffect, useRef } from 'react';
 import { Play, Pause, SkipBack, SkipForward, RotateCcw } from 'lucide-react';
 import { SPEED_PRESETS } from '../../utils/animationHelpers';
 
+/** The transport controls shared by the step-trace visualizers. */
+export type StepControlsProps = {
+  /** 1-based position in the trace, as passed by the visualizers. */
+  currentStep: number;
+  /** How many steps the trace has. */
+  totalSteps: number;
+  /** Whether the playback engine is advancing. */
+  isPlaying: boolean;
+  onPlay?: () => void;
+  onPause?: () => void;
+  /** Passed by the visualizers alongside `onPlay`; accepted and ignored. */
+  onResume?: () => void;
+  onNext?: () => void;
+  onPrevious?: () => void;
+  onReset: () => void;
+  /** Scrub to the given 1-based step position. */
+  onSeek?: (step: number) => void;
+  /** Milliseconds between steps, as reported by `usePlayback`. */
+  speed: number;
+  onSpeedChange?: (speed: number) => void;
+  disabled?: boolean;
+};
+
 const SPEED_CHIPS = [
   { label: '1x', val: SPEED_PRESETS.SLOW },
   { label: '2x', val: SPEED_PRESETS.MEDIUM },
@@ -21,15 +44,16 @@ const StepControls = React.memo(({
   speed,
   onSpeedChange,
   disabled = false
-}) => {
+}: StepControlsProps) => {
   const propsRef = useRef({ disabled, isPlaying, onPause, onPlay, onNext, onPrevious, currentStep, totalSteps });
   propsRef.current = { disabled, isPlaying, onPause, onPlay, onNext, onPrevious, currentStep, totalSteps };
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       const { disabled, isPlaying, onPause, onPlay, onNext, onPrevious, currentStep, totalSteps } = propsRef.current;
       if (disabled) return;
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
 
       if (e.code === 'Space') {
         e.preventDefault();

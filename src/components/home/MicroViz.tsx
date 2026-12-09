@@ -1,10 +1,57 @@
 import React, { useEffect, useRef } from 'react';
-import { useCanvasPalette } from '../../utils/useCanvasPalette';
+import { useCanvasPalette, type CanvasPalette } from '../../utils/useCanvasPalette';
 
-function initBars() {
+type BarsState = {
+  kind: 'bars';
+  arr: number[];
+  i: number;
+  j: number;
+  hold: number;
+};
+
+type FloodState = {
+  kind: 'flood';
+  cols: number;
+  rows: number;
+  visited: Map<number, number>;
+  frontier: number[];
+  tick: number;
+  hold: number;
+};
+
+type BinaryState = {
+  kind: 'binary';
+  n: number;
+  target: number;
+  lo: number;
+  hi: number;
+  phase: 'search' | 'found';
+  flash: number;
+  done: boolean;
+  mid?: number;
+};
+
+type GraphState = {
+  kind: 'graph';
+  order: number[];
+  step: number;
+  timer: number;
+  hold: number;
+};
+
+type VariantState = BarsState | FloodState | BinaryState | GraphState;
+
+type MicroVizVariant = 'bars' | 'flood' | 'binary' | 'graph';
+
+type MicroVizProps = {
+  variant?: MicroVizVariant;
+  className?: string;
+};
+
+function initBars(): BarsState {
   return { kind: 'bars', arr: shuffledVals(18), i: 1, j: 0, hold: 0 };
 }
-function shuffledVals(n) {
+function shuffledVals(n: number): number[] {
   const a = Array.from({ length: n }, (_, i) => 10 + Math.round((i / (n - 1)) * 90));
   for (let i = a.length - 1; i > 0; i--) {
     const k = Math.floor(Math.random() * (i + 1));
@@ -13,7 +60,7 @@ function shuffledVals(n) {
   return a;
 }
 
-function initFlood() {
+function initFlood(): FloodState {
   const cols = 16;
   const rows = 10;
   const startIdx = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
@@ -28,15 +75,15 @@ function initFlood() {
   };
 }
 
-function initBinary() {
+function initBinary(): BinaryState {
   return { kind: 'binary', n: 27, target: 8 + Math.floor(Math.random() * 11), lo: 0, hi: 26, phase: 'search', flash: 0, done: false };
 }
 
-function initGraph() {
+function initGraph(): GraphState {
   return { kind: 'graph', order: [0, 1, 4, 2, 6, 3, 5], step: 0, timer: 0, hold: 0 };
 }
 
-function initState(variant) {
+function initState(variant: MicroVizVariant): VariantState {
   switch (variant) {
     case 'flood': return initFlood();
     case 'binary': return initBinary();
@@ -51,7 +98,7 @@ const GRAPH_NODES = [
 ];
 const GRAPH_EDGES = [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4], [3, 5], [4, 6], [1, 4], [0, 3]];
 
-function stepVariant(st) {
+function stepVariant(st: VariantState): void {
   if (st.kind === 'bars') {
     if (st.i >= st.arr.length) {
       if (++st.hold > 50) Object.assign(st, initBars());
@@ -69,7 +116,7 @@ function stepVariant(st) {
   } else if (st.kind === 'flood') {
     st.tick++;
     if (st.frontier.length > 0) {
-      const next = [];
+      const next: number[] = [];
       for (const idx of st.frontier) {
         const r = Math.floor(idx / st.cols);
         const c = idx % st.cols;
@@ -110,7 +157,7 @@ function stepVariant(st) {
   }
 }
 
-function drawVariant(ctx, st, p, w, h) {
+function drawVariant(ctx: CanvasRenderingContext2D, st: VariantState, p: CanvasPalette, w: number, h: number): void {
   ctx.clearRect(0, 0, w, h);
 
   if (st.kind === 'bars') {
@@ -152,7 +199,7 @@ function drawVariant(ctx, st, p, w, h) {
     }
     ctx.globalAlpha = 1;
     if (st.phase === 'search' && st.hi >= st.lo) {
-      const midX = (st.mid + 0.5) * slotW;
+      const midX = ((st.mid ?? NaN) + 0.5) * slotW;
       ctx.strokeStyle = p.accent;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -200,9 +247,9 @@ function drawVariant(ctx, st, p, w, h) {
   }
 }
 
-const MicroViz = ({ variant = 'bars', className = '' }) => {
-  const canvasRef = useRef(null);
-  const stateRef = useRef(null);
+const MicroViz = ({ variant = 'bars', className = '' }: MicroVizProps) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef<VariantState | null>(null);
   if (!stateRef.current) stateRef.current = initState(variant);
   const palette = useCanvasPalette();
 
@@ -230,14 +277,20 @@ const MicroViz = ({ variant = 'bars', className = '' }) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const draw = () => drawVariant(ctx, stateRef.current, palette, width, height);
+    const draw = () => {
+      const st = stateRef.current;
+      if (!st) return;
+      drawVariant(ctx, st, palette, width, height);
+    };
 
     const tick = () => {
       if (!visible || document.hidden) {
         raf = 0;
         return;
       }
-      stepVariant(stateRef.current);
+      const st = stateRef.current;
+      if (!st) return;
+      stepVariant(st);
       draw();
       raf = requestAnimationFrame(tick);
     };

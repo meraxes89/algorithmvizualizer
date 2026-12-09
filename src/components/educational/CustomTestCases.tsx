@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, type ChangeEvent } from 'react';
 import { Upload, Shuffle, FileText, AlertCircle, X } from 'lucide-react';
 
-const CustomTestCases = React.memo(({ onApplyTest, isOpen, onClose }) => {
-  const [inputType, setInputType] = useState('manual');
+type InputType = 'manual' | 'json' | 'random';
+
+type CustomTestCasesProps = {
+  onApplyTest: (testArray: number[]) => void;
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+const CustomTestCases = React.memo(({ onApplyTest, isOpen, onClose }: CustomTestCasesProps) => {
+  const [inputType, setInputType] = useState<InputType>('manual');
   const [manualInput, setManualInput] = useState('');
   const [jsonInput, setJsonInput] = useState('');
   const [randomSize, setRandomSize] = useState(50);
@@ -36,15 +44,15 @@ const CustomTestCases = React.memo(({ onApplyTest, isOpen, onClose }) => {
     }
   };
 
-  const handleJsonUpload = (e) => {
-    const file = e.target.files[0];
+  const handleJsonUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files![0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const data = JSON.parse(event.target.result);
-        if (Array.isArray(data) && data.every(num => typeof num === 'number')) {
+        const data: unknown = JSON.parse((event.target as FileReader).result as string);
+        if (Array.isArray(data) && data.every((num: unknown) => typeof num === 'number')) {
           setJsonInput(JSON.stringify(data));
           setError('');
         } else {
@@ -59,8 +67,8 @@ const CustomTestCases = React.memo(({ onApplyTest, isOpen, onClose }) => {
 
   const handleJsonSubmit = () => {
     try {
-      const array = JSON.parse(jsonInput);
-      if (Array.isArray(array) && array.every(num => typeof num === 'number')) {
+      const array: unknown = JSON.parse(jsonInput);
+      if (Array.isArray(array) && array.every((num: unknown) => typeof num === 'number')) {
         setError('');
         onApplyTest(array);
       } else {
